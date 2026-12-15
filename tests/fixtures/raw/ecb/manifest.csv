@@ -1,0 +1,4 @@
+series_key,file_name,downloaded_at,sha256,bytes,url
+B.EU000A2QQF08.CI,estr_ci.csv,2026-06-01T08:00:00+00:00,bbbb0001,500,https://example.test/ecb/CI
+B.EU000A2QQF08.CI,estr_ci.csv,2026-07-01T08:00:00+00:00,bbbb0002,510,https://example.test/ecb/CI
+B.EU000A2QQF16.CR,estr_cr.csv,2026-07-01T08:00:00+00:00,cccc0001,500,https://example.test/ecb/CR

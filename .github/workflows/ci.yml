@@ -179,13 +179,13 @@ jobs:
         run: >-
           dbt build --project-dir dbt --profiles-dir dbt --target ci
           --exclude assert_panorama_not_empty
-          --vars '{as_of_period: "202605", silver_root: "tests/fixtures/silver"}'
+          --vars '{as_of_period: "202605", silver_root: "tests/fixtures/silver", raw_root: "tests/fixtures/raw"}'
 
       # Docs come from the same commit as the code; the catalog holds types only, no row counts
       - name: dbt docs
         run: >-
           dbt docs generate --static --project-dir dbt --profiles-dir dbt --target ci
-          --vars '{silver_root: "tests/fixtures/silver"}'
+          --vars '{silver_root: "tests/fixtures/silver", raw_root: "tests/fixtures/raw"}'
 
       - uses: actions/upload-artifact@v7
         with:

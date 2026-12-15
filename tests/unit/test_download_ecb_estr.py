@@ -107,3 +107,15 @@ def test_download_series_bad_payload_keeps_good_file(tmp_path, monkeypatch):
 
     assert path.read_text() == good
     assert not (tmp_path / "estr_cr.csv.part").exists()
+
+
+def test_download_series_logs_source_url(tmp_path, monkeypatch):
+    import ingestion.download_ecb_estr as mod
+
+    rows = []
+    monkeypatch.setattr(mod, "append_manifest", lambda row: rows.append(row))
+    _serve(monkeypatch, _csv([KEY]))
+
+    mod.download_series("B.EU000A2QQF16.CR", tmp_path)
+
+    assert rows[0]["url"] == f"{mod.BASE_URL}/B.EU000A2QQF16.CR?format=csvdata"

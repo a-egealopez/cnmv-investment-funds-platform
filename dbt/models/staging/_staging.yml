@@ -338,3 +338,46 @@ models:
       - name: series_value
         description: "Valor de la serie: nivel del índice para .CI, tasa para .CR. Puede ser negativo en .CR."
         tests: [not_null]
+
+  - name: stg_cnmv_manifest
+    description: "Manifest de descargas de la CNMV tipado. Grado: una fila por descarga de un zip mensual."
+    columns:
+      - name: period
+        description: "Periodo del zip (YYYYMM), el mismo formato que `period` en Silver."
+        tests: [not_null]
+      - name: url
+        description: "URL oficial de la CNMV desde la que se descargó el zip."
+        tests: [not_null]
+      - name: file_name
+        description: "Nombre del zip en data/raw."
+        tests: [not_null]
+      - name: sha256
+        description: "Hash SHA256 del zip descargado."
+        tests: [not_null]
+      - name: size_bytes
+        description: "Tamaño del zip en bytes."
+        tests: [not_null]
+      - name: downloaded_at
+        description: "Momento de la descarga (UCT)."
+        tests: [not_null]
+  
+  - name: stg_ecb_manifest
+    description: "Manifest de descargas del €STR (BCE) tipado. Grano: una fila por descarga de una serie; la misma serie aparece una vez por descarga."
+    columns:
+      - name: series_key
+        description: "Clave de la serie en el BCE (p. ej. B.EU000A2QQF08.CI)."
+        tests: [not_null]
+      - name: url
+        description: "URL de la API del BCE desde la que se descargó la serie."
+        tests: [not_null]
+      - name: file_name
+        description: "Nombre del CSV en data/raw/ecb."
+        tests: [not_null]
+      - name: sha256
+        description: "Hash SHA-256 del CSV descargado."
+        tests: [not_null]
+      - name: size_bytes
+        description: "Tamaño del CSV en bytes."
+      - name: downloaded_at
+        description: "Momento de la descarga (UTC)."
+        tests: [not_null]

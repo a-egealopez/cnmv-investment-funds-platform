@@ -1,6 +1,19 @@
 version: 2
 
 sources:
+  - name: raw
+    description: "Manifest de ingesta: una fila por fichero descargado (CNMV y BCE)."
+    tables:
+      - name: cnmv_manifest
+        description: "Un zip mensual de la CNMV por periodo, con todos los datasets del mes."
+        meta:
+          external_location: "read_csv('{{ var('raw_root', env_var('CNMV_DATA_DIR', '../data') ~ '/raw') }}/manifest.csv', header=true, all_varchar=true)"
+      - name: ecb_manifest
+        description: "Descargas de las series del €STR. Guarda una fila por cada descarga, no solo la última."
+        meta:
+          external_location: "read_csv('{{ var('raw_root', env_var('CNMV_DATA_DIR', '../data') ~ '/raw') }}/ecb/manifest.csv', header=true, all_varchar=true)"
+
+
   - name: silver
     description: "Parquet Silver generado por spark/jobs/build_silver.py"
     # `dbt source freshness` warns when a source is older than its publication cadence

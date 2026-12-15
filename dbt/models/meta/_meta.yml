@@ -32,3 +32,41 @@ models:
         description: "Último periodo disponible en Silver."
       - name: built_at
         description: "Marca de tiempo de la construcción."
+
+  - name: meta_source_files
+    description: >
+      Registro de los ficheros de origen detrás de Gold: una fila por fichero descargado,
+      la última descarga de cada periodo de la CNMV y de cada serie del BCE. Cada zip de
+      la CNMV contiene todos los datasets del mes (FONDMENS, FONDCART…), y se enlaza con
+      Gold a través de `period`.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source, source_key]
+    columns:
+      - name: source
+        description: "Origen del fichero: 'cnmv' o 'ecb'."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['cnmv', 'ecb']
+      - name: source_key
+        description: "Clave natural dentro del origen: el periodo (YYYYMM) en la CNMV y la clave de la serie en el BCE."
+        tests: [not_null]
+      - name: period
+        description: "Periodo del zip (YYYYMM) en la CNMV; nulo en el BCE. Sirve para cruzar con Silver y Gold."
+      - name: url
+        description: "URL oficial desde la que se descargó el fichero."
+        tests: [not_null]
+      - name: file_name
+        description: "Nombre del fichero en data/raw."
+        tests: [not_null]
+      - name: sha256
+        description: "Hash SHA-256 del fichero; permite comprobar que es el mismo que publicó el organismo."
+        tests: [not_null]
+      - name: size_bytes
+        description: "Tamaño del fichero en bytes."
+      - name: downloaded_at
+        description: "Momento de la última descarga (UTC)."
+        tests: [not_null]
