@@ -22,7 +22,7 @@ SERIES = {
 }
 BASE_URL = "https://data-api.ecb.europa.eu/service/data/EST"
 MANIFEST_PATH = RAW_DIR / "manifest.csv"
-MANIFEST_FIELDS = ["series_key", "file_name", "downloaded_at", "sha256", "bytes"]
+MANIFEST_FIELDS = ["series_key", "file_name", "downloaded_at", "sha256", "bytes", "url"]
 CSV_HEADER = [
     "KEY",
     "FREQ",
@@ -92,6 +92,7 @@ def download_series(key: str, dest_dir: Path = RAW_DIR) -> tuple[Path, bool]:
             "downloaded_at": dt.datetime.now(dt.UTC).isoformat(),
             "sha256": new_hash,
             "bytes": dest.stat().st_size,
+            "url": url,
         }
     )
     return dest, True

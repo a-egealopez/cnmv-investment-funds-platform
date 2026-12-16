@@ -29,3 +29,28 @@ exposures:
       - ref('mart_fund_panorama')
       - ref('mart_fund_class_status')
       - ref('meta_run')
+
+  - name: fund_analytics_api
+    label: API de análisis de fondos (FastAPI)
+    type: application
+    maturity: medium
+    description: >
+      API REST de solo lectura sobre el export de Gold: búsqueda de fondos, ficha, NAV por
+      clase, comparación con pares, cartera, anomalías, watchlist y procedencia de los datos.
+      Es el único consumidor directo de estos modelos: la web en Streamlit (portada, ficha
+      del fondo y salud del pipeline) lee los datos a través de esta API, nunca de Gold.
+    owner:
+      name: Equipo de análisis de datos
+    depends_on:
+      - ref('dim_compartment')
+      - ref('dim_class')
+      - ref('mart_fund_panorama')
+      - ref('mart_fund_class_status')
+      - ref('fact_class_nav_weekly')
+      - ref('fact_estr_weekly')
+      - ref('fact_compartment_monthly')
+      - ref('fact_fund_quarterly_metrics')
+      - ref('fact_holdings')
+      - ref('fact_fund_anomalies')
+      - ref('meta_run')
+      - ref('meta_source_files')
