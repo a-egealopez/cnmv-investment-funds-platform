@@ -67,8 +67,11 @@ jobs:
       - name: Install pip-audit
         run: pip install pip-audit==2.9.0
 
+      # GHSA-rr9w-vmjp-9cg9 (pillow <= 13.0.0, ImageMath): no fixed release yet.
+      # Pillow only comes in through matplotlib (dev only) and ImageMath is not used.
+      # Remove the ignore once a patched pillow is published.
       - name: Audit dependencies
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   # Secret scanning (Gitleaks)
   secrets:
