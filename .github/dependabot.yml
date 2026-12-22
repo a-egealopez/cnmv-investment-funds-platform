@@ -5,7 +5,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: "ci(deps)"
     groups:
@@ -16,7 +16,7 @@ updates:
   - package-ecosystem: pip
     directory: /requirements
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -31,10 +31,14 @@ updates:
       - /docker/dbt
       - /airflow
     schedule:
-      interval: weekly
+      interval: monthly
     # Stay on Python 3.12 until Spark/dbt/pyarrow wheels are verified on newer versions
     ignore:
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     commit-message:
       prefix: "chore(deps)"
+    # One PR for every Dockerfile instead of one per directory
+    groups:
+      docker:
+        patterns: ["*"]

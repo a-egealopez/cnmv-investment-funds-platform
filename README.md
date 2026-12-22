@@ -209,7 +209,7 @@ Every push and pull request runs the full CI pipeline in GitHub Actions. When it
 | Container build | Docker Buildx | Builds the three stage images and the Airflow image, and loads the DAG in it to check its tasks |
 | Image scanning | Trivy | Reports critical and high vulnerabilities in every image; base images are patched at build time |
 | Continuous delivery | GHCR | Publishes each image tagged with its commit SHA and `latest` |
-| Dependency updates | Dependabot | Weekly update PRs for Actions, Python packages and base images |
+| Dependency updates | Dependabot | Monthly grouped update PRs for Actions, Python packages and base images |
 
 Workflows run with a read-only token by default, and only the publish job can write packages. Tool versions are pinned so runs are reproducible.
 
