@@ -9,6 +9,7 @@ logs/
 target/
 .opencode/
 tests/fixtures/silver
+tests/fixtures/gold
 dbt_packages/
 docs/technical/power_bi_guide.md
 bi/power_bi_theme.json
