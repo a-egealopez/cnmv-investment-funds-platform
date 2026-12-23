@@ -1,0 +1,169 @@
+from datetime import UTC, date, datetime
+
+import pytest
+
+from api import queries
+from tests.fixtures.build_gold_fixture import build_fixture
+
+
+@pytest.fixture(scope="session")
+def con(tmp_path_factory):
+    gold_dir = tmp_path_factory.mktemp("gold")
+    build_fixture(gold_dir)
+    connection = queries.connect(gold_dir)
+    yield connection
+    connection.close()
+
+
+@pytest.mark.parametrize(
+    ("fund_id", "expected"),
+    [("9990-0", 1), ("9992-1", 3), ("9994-0", 5)],
+)
+def test_resolve_fund_id_returns_compartment_id(con, fund_id, expected):
+    assert queries.resolve_fund_id(con, fund_id) == expected
+
+
+@pytest.mark.parametrize("fund_id", ["9992-0", "9999-9"])
+def test_resolve_fund_id_unknown_returns_none(con, fund_id):
+    assert queries.resolve_fund_id(con, fund_id) is None
+
+
+@pytest.mark.parametrize(
+    "fund_id",
+    [
+        "abc",
+        "9990",
+        "9990-0-0",
+        "09990-0",
+        "9990-00",
+        " 9990-0",
+        "9990-0\n",
+        "+9990-0",
+        "٩٩٩٠-٠",
+        "",
+    ],
+)
+def test_resolve_fund_id_malformed_returns_none(con, fund_id):
+    assert queries.resolve_fund_id(con, fund_id) is None
+
+
+@pytest.mark.parametrize(
+    ("compartment_id", "class_number", "expected"),
+    [
+        (1, 1, 101),
+        (1, 3, 103),
+        (2, 0, 200),
+        (3, 0, 300),
+    ],
+)
+def test_resolve_class_returns_class_id(con, compartment_id, class_number, expected):
+    assert queries.resolve_class(con, compartment_id, class_number) == expected
+
+
+@pytest.mark.parametrize(
+    ("compartment_id", "class_number"),
+    [
+        (1, 4),
+        (1, 0),
+        (4, 0),
+        (99, 1),
+        (1, -1),
+    ],
+)
+def test_resolve_class_not_in_fund_returns_none(con, compartment_id, class_number):
+    assert queries.resolve_class(con, compartment_id, class_number) is None
+
+
+def _ids(results):
+    return [r["fund_id"] for r in results]
+
+
+@pytest.mark.parametrize(
+    ("q", "expected"),
+    [
+        ("seleccion", ["9994-0"]),
+        ("SELECCIÓN", ["9994-0"]),
+        (" seleccion ", ["9994-0"]),
+        ("norte gestion", ["9994-0", "9990-0"]),
+        ("ficticio", ["9994-0", "9990-0"]),
+        ("ES0999000020", ["9990-0"]),
+        ("es0999000020", ["9990-0"]),
+    ],
+)
+def test_search_funds_matches(con, q, expected):
+    assert _ids(queries.search_funds(con, q)) == expected
+
+
+def test_search_funds_orders_active_then_aum_at_cutoff_then_name(con):
+    assert _ids(queries.search_funds(con, "example")) == [
+        "9990-0",
+        "9993-0",
+        "9992-1",
+        "9991-0",
+    ]
+
+
+def test_search_funds_returns_gold_named_fields(con):
+    assert queries.search_funds(con, "closed") == [
+        {
+            "fund_id": "9991-0",
+            "display_name": "EXAMPLE CLOSED, FI",
+            "manager_group_name": "ALFA",
+            "vocation": "Global",
+            "is_active": False,
+            "is_in_panorama": False,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "q", ["N/D", "%", "_", "'; drop table dim_compartment; --", "", "   "]
+)
+def test_search_funds_no_results(con, q):
+    assert queries.search_funds(con, q) == []
+
+
+def test_search_funds_injection_leaves_tables_intact(con):
+    queries.search_funds(con, "'; drop table dim_compartment; --")
+    assert con.execute("select count(*) from dim_compartment").fetchone() == (5,)
+
+
+def test_search_funds_applies_limit(con):
+    assert _ids(queries.search_funds(con, "example", limit=2)) == ["9990-0", "9993-0"]
+
+
+def test_search_funds_rejects_limit_below_one(con):
+    with pytest.raises(ValueError):
+        queries.search_funds(con, "example", limit=0)
+
+
+@pytest.mark.parametrize(
+    ("limit", "expected"), [(1, 1), (20, 20), (100, 100), (1000, 100)]
+)
+def test_clamp_limit(limit, expected):
+    assert queries._clamp_limit(limit) == expected
+
+
+def test_get_meta_returns_cutoff_and_headline_figures(con):
+    assert queries.get_meta(con) == {
+        "as_of_period": "202608",
+        "as_of_date": date(2026, 8, 31),
+        "built_at": datetime(2026, 12, 15, 15, 0, tzinfo=UTC),
+        "total_aum_managed": 493000000000.0,
+        "n_manager_groups_active": 80,
+        "n_funds_active": 4,
+        "n_months": 2,
+    }
+
+
+def test_get_meta_fails_loudly_without_market_row_at_cutoff(tmp_path):
+    build_fixture(tmp_path)
+    connection = queries.connect(tmp_path)
+    connection.execute(
+        "create or replace view meta_run as "
+        "select '202612' as as_of_period, date '2026-12-31' as as_of_date, "
+        "current_timestamp as built_at"
+    )
+    with pytest.raises(RuntimeError):
+        queries.get_meta(connection)
+    connection.close()

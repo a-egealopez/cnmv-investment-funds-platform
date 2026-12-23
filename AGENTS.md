@@ -545,6 +545,7 @@ Potential marts:
 │   └── dbt_project.yml
 │
 ├── bi/                         # Gold export to Parquet (consumed by the API)
+├── api/                        # read-only queries over Gold (query layer for the v2 API)
 ├── docker/                     # Dockerfile per stage
 ├── requirements/               # pinned dependencies per stage
 ├── data/                       # local only (gitignored)
@@ -553,7 +554,7 @@ Potential marts:
 ├── tests/
 │   ├── unit/
 │   ├── integration/            # validation against official figures (run by hand)
-│   └── fixtures/               # small Silver fixture for CI
+│   └── fixtures/               # small Silver and Gold fixtures for CI
 │
 └── docs/
     ├── business/               # what we build and why

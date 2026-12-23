@@ -233,6 +233,7 @@ Workflows run with a read-only token by default, and only the publish job can wr
 | | [key_findings.sql](docs/analytics/key_findings.sql) | The queries behind every figure in Key findings |
 | Technical | [architecture.md](docs/technical/architecture.md) | Stack, data layers, pipeline and design decisions |
 | | [parsing_decisions.md](docs/technical/parsing_decisions.md) | How each CNMV XML file is turned into a Silver table, and why |
+| | [api.md](docs/technical/api.md) | How the read-only query layer over Gold works, and why |
 | dbt | [dbt docs](https://a-egealopez.github.io/cnmv-investment-funds-platform/) | Every model and column, tests and the interactive lineage graph (descriptions in Spanish) |
 | Notebooks | [exploration/](notebooks/exploration/) | Profiling of the raw sources that set the cleaning rules and thresholds |
 
@@ -304,6 +305,8 @@ dbt build --project-dir dbt --profiles-dir dbt --target ci --exclude assert_pano
 
 The fixture covers less than three years, so the panorama is empty by design and the test that expects rows in it is skipped.
 
+**Query layer.** The read-only queries in `api/queries.py` run against a small synthetic Gold dataset that pytest builds on the fly, so `pytest -q` covers them with no extra step. After a full pipeline run, the same suite also checks that the fixture's columns and types still match the real Gold export, so a change in dbt cannot leave the queries tested against an outdated copy.
+
 **Against official figures.** After a full pipeline run, the scripts in `tests/integration/` compare the results with the returns and flows the CNMV publishes, which confirms the calculations on the real data and not only on the fixture.
 
 ## Repository structure
@@ -320,6 +323,7 @@ The fixture covers less than three years, so the panorama is empty by design and
 │   ├── seeds/
 │   └── tests/            Singular data tests
 ├── bi/                   Gold export to Parquet
+├── api/                  Read-only queries over Gold (the API is built on top in v2)
 ├── dags/                 Airflow DAG
 ├── airflow/              Airflow image and Compose file
 ├── docker/               One Dockerfile per stage
@@ -327,7 +331,7 @@ The fixture covers less than three years, so the panorama is empty by design and
 ├── tests/
 │   ├── unit/             pytest suite
 │   ├── integration/      Validation against official CNMV figures
-│   └── fixtures/         Small dataset for the CI dbt build
+│   └── fixtures/         Small Silver and Gold datasets for CI
 ├── notebooks/            Exploration of the raw sources
 ├── docs/
 │   ├── business/

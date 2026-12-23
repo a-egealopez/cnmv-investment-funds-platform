@@ -1,0 +1,192 @@
+"""Parameterised read-only queries over the Gold layer."""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from pathlib import Path
+from typing import TypedDict
+
+import duckdb
+
+# Canonical public fund ID: <registration>-<compartment>, no leading zeros.
+FUND_ID_PATTERN = r"^[1-9][0-9]*-(0|[1-9][0-9]*)$"
+_FUND_ID = re.compile(FUND_ID_PATTERN)
+SEARCH_LIMIT_DEFAULT = 20
+SEARCH_LIMIT_MAX = 100
+
+
+class FundSearchResult(TypedDict):
+    fund_id: str
+    display_name: str
+    manager_group_name: str
+    vocation: str
+    is_active: bool
+    is_in_panorama: bool
+
+
+def connect(gold_dir: Path) -> duckdb.DuckDBPyConnection:
+    """In-memory connection with one view per Gold Parquet file."""
+    con = duckdb.connect()
+    for path in sorted(gold_dir.glob("*.parquet")):
+        con.execute(f"create view {path.stem} as select * from read_parquet('{path}')")
+    return con
+
+
+def resolve_fund_id(con: duckdb.DuckDBPyConnection, fund_id: str) -> int | None:
+    """Public fund ID -> internal compartment_id, or None if malformed or unknown."""
+    if not _FUND_ID.fullmatch(fund_id):
+        return None
+    registration, compartment = fund_id.split("-")
+    row = con.execute(
+        """
+        select compartment_id
+        from dim_compartment
+        where registration_number = ? and compartment_number = ?
+        """,
+        [int(registration), int(compartment)],
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def resolve_class(
+    con: duckdb.DuckDBPyConnection, compartment_id: int, class_number: int
+) -> int | None:
+    """(compartment_id, class_number) -> internal class_id, or None if not in that fund."""
+    row = con.execute(
+        """
+        select class_id
+        from dim_class
+        where compartment_id = ? and class_number = ?
+        """,
+        [compartment_id, class_number],
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def _clamp_limit(limit: int) -> int:
+    """Cap a list limit at SEARCH_LIMIT_MAX; below 1 is a caller error."""
+    if limit < 1:
+        raise ValueError(f"limit must be at least 1, got {limit}")
+    return min(limit, SEARCH_LIMIT_MAX)
+
+
+_SEARCH_FUNDS_SQL = """
+with matches as (
+    select d.compartment_id, d.registration_number, d.compartment_number,
+           d.display_name, d.manager_group_name, d.vocation
+    from dim_compartment d
+    where contains(strip_accents(lower(d.display_name)), strip_accents(lower($q)))
+       or contains(strip_accents(lower(d.manager_name)), strip_accents(lower($q)))
+       or contains(strip_accents(lower(d.manager_group_name)), strip_accents(lower($q)))
+       or exists (
+            select 1
+            from dim_class c
+            where c.compartment_id = d.compartment_id and c.isin = upper($q)
+       )
+),
+fund_status as (
+    select c.compartment_id,
+           bool_or(coalesce(s.is_active, false)) as is_active,
+           bool_or(coalesce(s.is_in_panorama, false)) as is_in_panorama
+    from dim_class c
+    left join mart_fund_class_status s using (class_id)
+    group by c.compartment_id
+),
+aum_at_cutoff as (
+    select f.compartment_id, f.aum
+    from fact_compartment_monthly f
+    join meta_run r on f.date_key = cast(strftime(r.as_of_date, '%Y%m%d') as integer)
+)
+select m.registration_number || '-' || m.compartment_number as fund_id,
+       m.display_name,
+       m.manager_group_name,
+       m.vocation,
+       coalesce(st.is_active, false) as is_active,
+       coalesce(st.is_in_panorama, false) as is_in_panorama
+from matches m
+left join fund_status st using (compartment_id)
+left join aum_at_cutoff a using (compartment_id)
+order by is_active desc, a.aum desc nulls last, m.display_name, m.compartment_id
+limit $limit
+"""
+
+
+def search_funds(
+    con: duckdb.DuckDBPyConnection, q: str, limit: int = SEARCH_LIMIT_DEFAULT
+) -> list[FundSearchResult]:
+    """Funds whose name, manager or group contains q (accent/case-insensitive), or with ISIN q."""
+    term = q.strip()
+    if not term:
+        return []
+    rows = con.execute(
+        _SEARCH_FUNDS_SQL, {"q": term, "limit": _clamp_limit(limit)}
+    ).fetchall()
+    return [
+        FundSearchResult(
+            fund_id=row[0],
+            display_name=row[1],
+            manager_group_name=row[2],
+            vocation=row[3],
+            is_active=row[4],
+            is_in_panorama=row[5],
+        )
+        for row in rows
+    ]
+
+
+class RunMeta(TypedDict):
+    as_of_period: str
+    as_of_date: date
+    built_at: datetime
+    total_aum_managed: float
+    n_manager_groups_active: int
+    n_funds_active: int
+    n_months: int
+
+
+_GET_META_SQL = """
+with cutoff as (
+    select as_of_period,
+           as_of_date,
+           built_at,
+           cast(strftime(as_of_date, '%Y%m%d') as integer) as date_key
+    from meta_run
+)
+select c.as_of_period,
+       c.as_of_date,
+       c.built_at,
+       m.total_aum_managed,
+       m.n_manager_groups_active,
+       (
+           select count(distinct cl.compartment_id)
+           from dim_class cl
+           join mart_fund_class_status s using (class_id)
+           where s.is_active
+       ) as n_funds_active,
+       (
+           select count(*)
+           from fact_market_fee_and_aum f
+           where f.date_key <= c.date_key
+       ) as n_months
+from cutoff c
+join fact_market_fee_and_aum m on m.date_key = c.date_key
+"""
+
+
+def get_meta(con: duckdb.DuckDBPyConnection) -> RunMeta:
+    """Cut-off, build time and landing-page headline figures at the cut-off."""
+    row = con.execute(_GET_META_SQL).fetchone()
+    if row is None:
+        raise RuntimeError(
+            "Gold is incomplete: meta_run is empty or has no market row at its cut-off"
+        )
+    return RunMeta(
+        as_of_period=row[0],
+        as_of_date=row[1],
+        built_at=row[2],
+        total_aum_managed=row[3],
+        n_manager_groups_active=row[4],
+        n_funds_active=row[5],
+        n_months=row[6],
+    )

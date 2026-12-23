@@ -71,6 +71,7 @@ Without Airflow, `docker compose up` runs the same six stages in order and stops
 - **Provenance**: Bronze records source URL, download time, file hash and size per downloaded file in the CNMV and ECB manifests; `meta_source_files` carries them into Gold (latest download per CNMV period and per ECB series), so the export and the API can show where each figure comes from. Each dbt run records `as_of_period` in `meta_run`. A Gold row is traced to its source archive through `period`: each CNMV zip holds every dataset of its month
 - **Semiannual cadence in Silver**: only the 06/12 closings of the periodic sources are loaded, giving one homogeneous series from 2020; quarterly official metrics are not lost because each FONDTRIM file reports four quarters
 - **Exploration notebooks**: grouped by decision question, not one per source. `01` profiles NAV/metadata anomalies, `02` calibrates selection thresholds from the semiannual snapshots, and `03` validates the FONDPATRIMDISVAR financial contract
+- **Query layer over the Gold export**: the API reads the Parquet export through DuckDB views, not the dbt database, with parameterised queries tested against a hand-built fixture; see [api.md](api.md)
 
 ## Next: cloud deployment
 
