@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./airflow/.env)",
+      "Read(./**/.env*)",
+      "Read(~/.aws/**)",
+      "Read(~/.ssh/**)",
+      "Edit(./data/raw/**)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git checkout -- *)",
+      "Bash(rm -rf *)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh issue edit *)",
+      "Edit(./.claude/**)",
+      "Edit(./AGENTS.md)",
+      "Edit(./.github/workflows/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_coauthor_trailer.py\"",
+            "statusMessage": "Checking commit message"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_commit_on_master.py\"",
+            "statusMessage": "Checking current branch"
+          }
+        ]
+      }
+    ]
+  }
+}
