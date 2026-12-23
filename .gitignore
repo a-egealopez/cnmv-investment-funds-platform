@@ -16,7 +16,6 @@ bi/power_bi_theme.json
 airflow/.env
 airflow/logs/
 dbt/.user.yml
-AGENTS.md
 docs/dbt_docs/
 /.env
 .coverage
