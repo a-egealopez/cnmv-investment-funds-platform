@@ -17,7 +17,8 @@ def fixture_dir(tmp_path_factory):
 
 
 def _schema(path):
-    rows = duckdb.sql(f"describe select * from read_parquet('{path}')").fetchall()
+    with duckdb.connect() as con:
+        rows = con.execute(f"describe select * from read_parquet('{path}')").fetchall()
     return {name: column_type for name, column_type, *_ in rows}
 
 
