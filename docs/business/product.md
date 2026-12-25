@@ -64,4 +64,3 @@ All of these are checked by dbt tests or by the scripts in `tests/integration/`.
 
 - Which benchmark to use for beta and alpha: IBEX 35, MSCI World or a CNMV fund proxy?
 - Should a fee filter be added to the watchlist?
-- Should there be a web interface in addition to Power BI?

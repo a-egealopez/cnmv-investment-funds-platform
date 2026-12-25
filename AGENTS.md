@@ -516,7 +516,7 @@ Potential marts:
 ```text
 .
 ├── README.md
-├── docker-compose.yml          # one service per stage (ingestion, spark, validate, dbt, export)
+├── docker-compose.yml          # one service per stage (ingestion, spark, validate, dbt, export) and the API
 ├── docker-compose.ghcr.yml     # same services from the images published to GHCR
 ├── config.py                   # data paths shared by every stage
 │

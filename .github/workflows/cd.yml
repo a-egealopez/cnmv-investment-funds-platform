@@ -28,7 +28,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        service: [ingestion, spark, dbt]
+        service: [ingestion, spark, dbt, api]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,6 +48,9 @@ jobs:
           context: .
           file: docker/${{ matrix.service }}/Dockerfile
           push: true
+          # Only the API image declares it; /health reports the same value as the image tag
+          build-args: |
+            APP_VERSION=sha-${{ github.event.workflow_run.head_sha }}
           tags: |
             ghcr.io/${{ github.repository }}/cnmv-${{ matrix.service }}:sha-${{ github.event.workflow_run.head_sha }}
             ghcr.io/${{ github.repository }}/cnmv-${{ matrix.service }}:latest

@@ -15,9 +15,9 @@ Platform that turns the CNMV's public filings on Spanish investment funds (IIC) 
 | Storage | Parquet (Silver), DuckDB (Gold) | Columnar files; in-process analytical database |
 | Transformation | dbt Core + dbt-duckdb | SQL models, tests, documentation, lineage |
 | Orchestration | Apache Airflow + DockerOperator | Weekly schedule, dependencies, retries |
-| Packaging | Docker Compose | One image per stage (ingestion, spark, dbt) |
+| Packaging | Docker Compose | One image per stage (ingestion, spark, dbt) and one for the API |
 | CI/CD | GitHub Actions, GHCR, GitHub Pages | Lint, security scans, tests, dbt build, image publishing, dbt docs |
-| BI | Power BI | Dashboard on the Parquet export |
+| API | FastAPI | Read-only REST API over the Parquet export |
 | Exploration | Jupyter | Source profiling and threshold calibration |
 
 ## Data Layers
@@ -57,7 +57,7 @@ Airflow DAG cnmv_pipeline (weekly), one DockerOperator task per stage:
 3. validate   quality gate on Silver (validate_silver.py, FINDINGS contract)
 4. freshness  dbt source freshness: warns when a source is older than its publication cadence allows
 5. dbt        dbt build: staging (views) → intermediate → dimensions, facts and marts (tables), with meta_run as the single cut-off
-6. export     Gold tables to Parquet for Power BI
+6. export     Gold tables to Parquet, read by the API
 ```
 
 Without Airflow, `docker compose up` runs the same six stages in order and stops at the first failure; `docker compose run --rm --no-deps <service>` runs one stage.
@@ -73,9 +73,9 @@ Without Airflow, `docker compose up` runs the same six stages in order and stops
 - **Exploration notebooks**: grouped by decision question, not one per source. `01` profiles NAV/metadata anomalies, `02` calibrates selection thresholds from the semiannual snapshots, and `03` validates the FONDPATRIMDISVAR financial contract
 - **Query layer over the Gold export**: the API reads the Parquet export through DuckDB views, not the dbt database, with parameterised queries tested against a hand-built fixture; see [api.md](api.md)
 
-## Next: cloud deployment
+## Planned: cloud deployment
 
-The next release moves the same containers to AWS (S3 for the data layers, ECS Fargate for the stages, IAM roles and GitHub OIDC instead of long-lived credentials). It is planned, not built.
+Version 4.0.0 moves the same containers to AWS (S3 for the data layers, ECS Fargate for the stages, IAM roles and GitHub OIDC instead of long-lived credentials). It is planned, not built.
 
 ## References
 

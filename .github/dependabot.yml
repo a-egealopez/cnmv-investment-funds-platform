@@ -29,6 +29,7 @@ updates:
       - /docker/ingestion
       - /docker/spark
       - /docker/dbt
+      - /docker/api
       - /airflow
     schedule:
       interval: monthly
