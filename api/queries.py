@@ -14,6 +14,9 @@ FUND_ID_PATTERN = r"^[1-9][0-9]*-(0|[1-9][0-9]*)$"
 _FUND_ID = re.compile(FUND_ID_PATTERN)
 SEARCH_LIMIT_DEFAULT = 20
 SEARCH_LIMIT_MAX = 100
+# The API runs in 512 MB; the rest is for Python and concurrent requests.
+DUCKDB_MEMORY_LIMIT = "256MB"
+DUCKDB_THREADS = 2
 
 
 class FundSearchResult(TypedDict):
@@ -27,9 +30,11 @@ class FundSearchResult(TypedDict):
 
 def connect(gold_dir: Path) -> duckdb.DuckDBPyConnection:
     """In-memory connection with one view per Gold Parquet file."""
-    con = duckdb.connect()
+    con = duckdb.connect(
+        config={"memory_limit": DUCKDB_MEMORY_LIMIT, "threads": DUCKDB_THREADS}
+    )
     for path in sorted(gold_dir.glob("*.parquet")):
-        con.execute(f"create view {path.stem} as select * from read_parquet('{path}')")
+        con.read_parquet(str(path)).create_view(path.stem)
     return con
 
 

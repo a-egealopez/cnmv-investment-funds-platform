@@ -11,7 +11,11 @@ services:
     image: ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-spark:${CNMV_IMAGE_TAG:-latest}
   validate:
     image: ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-spark:${CNMV_IMAGE_TAG:-latest}
+  freshness:
+    image: ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-dbt:${CNMV_IMAGE_TAG:-latest}
   dbt:
     image: ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-dbt:${CNMV_IMAGE_TAG:-latest}
   export:
     image: ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-dbt:${CNMV_IMAGE_TAG:-latest}
+  api:
+    image: ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-api:${CNMV_IMAGE_TAG:-latest}

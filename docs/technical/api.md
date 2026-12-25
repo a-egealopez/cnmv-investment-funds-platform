@@ -117,6 +117,54 @@ missing or incomplete.
 directory, so without the startup check the API would run with no data and
 `/health` would still answer `ok`.
 
+## The API fits in 512 MB
+
+**Problem.** The API will run on a hosting plan with 512 MB of memory. By
+default DuckDB can take 80 % of the memory it sees and starts one thread per
+core, which leaves little for Python and concurrent requests.
+
+**Decision.** `connect` limits DuckDB to 256 MB and 2 threads. The `api` service
+in Compose has the same 512 MB limit as the hosting plan.
+
+**Why.** A query that needs too much memory fails on its own instead of putting
+the whole API at risk, and a memory problem shows up locally before deployment.
+
+**Measured** on the real export (August 2026) with `docker stats` and the
+container's peak memory counter, after 3,000 requests, 40 at a time:
+
+| | DuckDB defaults | 256 MB, 2 threads |
+|---|---|---|
+| Idle | 56 MB | 53 MB |
+| Peak | 264 MB | 203 MB |
+| Headroom | 248 MB | 309 MB |
+
+No request failed in either case, and the typical response time under that load
+went from 0.43 s to 0.48 s. The figures cover the current endpoints and have to
+be measured again when heavier queries are added.
+
+## The image contains code, not data
+
+**Problem.** The API needs the Gold export, which is not in the repository and
+does not exist in CI, where the image is built.
+
+**Decision.** `docker/api/Dockerfile` installs only `requirements/api.txt` and
+copies `config.py` and `api/`. The export is mounted read-only at `/data`. The
+process runs as a non-root user.
+
+**Why.** It follows the same convention as the other stages, and the image can
+be built and scanned without data. Shipping the export inside the image belongs
+to the deployment (#17).
+
+## The deployed version is set at build time
+
+**Problem.** Once deployed, there has to be a way to know which code is running.
+
+**Decision.** The image takes `APP_VERSION` as a build argument and `/health`
+returns it. CD passes `sha-<commit>`, the same value as the image tag. Local
+builds and runs report `dev`.
+
+**Why.** The response of `/health` identifies the exact image and commit.
+
 ## Response models are separate from the query types
 
 **Problem.** The query layer already returns typed dicts, and the API needs a

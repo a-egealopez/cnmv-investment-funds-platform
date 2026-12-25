@@ -56,11 +56,11 @@ flowchart LR
         SPARK["<b>PySpark</b><br/>XML parsing<br/>and typing"]
         SILVER[("<b>Silver</b><br/>typed tables (Parquet)")]
         GOLD[("<b>Gold</b><br/>star-schema models (DuckDB)")]
-        EXP["<b>BI export</b><br/>Gold-layer Parquet<br/>materialization<br/>for BI tools"]
+        EXP["<b>Gold export</b><br/>Gold-layer Parquet<br/>materialization<br/>for the API"]
         ING --> BRONZE --> SPARK --> SILVER --> DBT --> GOLD --> EXP
     end
 
-    OUT["<b>Analytics</b><br/>Power BI<br/>Streamlit"]
+    OUT["<b>Analytics</b><br/>REST API (FastAPI)<br/>Streamlit"]
 
     SRC --> ING
     EXP --> OUT
@@ -84,7 +84,6 @@ Each stage runs in its own Docker container and Airflow runs the whole chain eve
 | **Apache Airflow** | Orchestration | Scheduling and retries, with each stage in its own container so Airflow stays clean |
 | **Docker Compose** | Packaging | Every stage runs the same way on a laptop, in CI and under Airflow |
 | **GitHub Actions** | CI/CD | Every push is linted, scanned and tested, and images are published to GHCR |
-| **Power BI** | Dashboards | It reads the Parquet export directly |
 
 ## Data layers
 
@@ -202,13 +201,13 @@ Every push and pull request runs the full CI pipeline in GitHub Actions. When it
 |---|---|---|
 | Lint and format | Ruff | Style and common bugs in all Python code |
 | Type check | Pyright | Type errors in the pipeline code and unit tests, with the same engine as VS Code |
-| SAST | Bandit | Static security analysis of ingestion, Spark and DAG code |
+| SAST | Bandit | Static security analysis of ingestion, Spark, DAG and API code |
 | SCA | pip-audit | Known vulnerabilities in Python dependencies |
 | Secret scanning | Gitleaks | Blocks credentials committed by mistake |
 | Commit convention | Commitizen | Every commit message follows Conventional Commits |
 | Unit tests | pytest + Spark | Parsers, quality gate, incremental runs and atomic downloads |
 | Data tests | dbt build | Builds and tests every model on a small fixture dataset |
-| Container build | Docker Buildx | Builds the three stage images and the Airflow image, and loads the DAG in it to check its tasks |
+| Container build | Docker Buildx | Builds the pipeline, API and Airflow images, and loads the DAG in the Airflow one to check its tasks |
 | Image scanning | Trivy | Reports critical and high vulnerabilities in every image; base images are patched at build time |
 | Continuous delivery | GHCR | Publishes each image tagged with its commit SHA and `latest` |
 | Dependency updates | Dependabot | Monthly grouped update PRs for Actions, Python packages and base images |
@@ -250,7 +249,7 @@ docker compose build
 docker compose up
 ```
 
-This runs the whole pipeline from January 2020 and leaves the Gold database in `data/gold/cnmv.duckdb` and the Power BI files in `data/exports/gold_bi/`. Later runs only process new periods.
+This runs the whole pipeline from January 2020 and leaves the Gold database in `data/gold/cnmv.duckdb` and the Gold export in `data/exports/gold_bi/`. Later runs only process new periods.
 
 Optional settings go in a `.env` file at the repo root: `SINCE` (first period to download, default `202001`) and `SPARK_DRIVER_MEMORY` (default `3g`).
 
@@ -278,10 +277,10 @@ Open http://localhost:8080 (user and password `airflow`), unpause `cnmv_pipeline
 
 ### Run the API
 
-A read-only REST API serves the Gold export. It needs the data from a pipeline run and the Python environment from [Development](#development):
+A read-only REST API serves the Gold export. It needs the data from a pipeline run:
 
 ```bash
-uvicorn api.main:app
+docker compose up --build api
 ```
 
 Interactive documentation is then available at <http://localhost:8000/docs>.
@@ -292,6 +291,8 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 | `/funds/{fund_id}` | Fund header and default share class, e.g. `/funds/4720-0` |
 | `/meta` | Data cut-off, build time and headline figures |
 | `/health` | Application status and version |
+
+It is not part of the pipeline, so a plain `docker compose up` does not start it. To work on the code without Docker, run `uvicorn api.main:app --reload` in the Python environment from [Development](#development).
 
 ## Development
 
@@ -345,8 +346,8 @@ The fixture covers less than three years, so the panorama is empty by design and
 ├── api/                  Read-only REST API over Gold (FastAPI)
 ├── dags/                 Airflow DAG
 ├── airflow/              Airflow image and Compose file
-├── docker/               One Dockerfile per stage
-├── requirements/         Pinned dependencies per stage
+├── docker/               One Dockerfile per stage, plus the API
+├── requirements/         Pinned dependencies per stage and for the API
 ├── tests/
 │   ├── unit/             pytest suite
 │   ├── integration/      Validation against official CNMV figures
@@ -362,12 +363,25 @@ The fixture covers less than three years, so the panorama is empty by design and
 
 ## Roadmap
 
+Work is planned on a public [Kanban board](https://github.com/users/a-egealopez/projects/1), with at most two items in progress at a time. Each item is a user story with acceptance criteria, and reaches `master` through a pull request that must pass CI. [Milestones](https://github.com/a-egealopez/cnmv-investment-funds-platform/milestones) map to releases.
+
+**v1.0.0: data platform**
 - [x] End-to-end pipeline from the CNMV files to Gold
 - [x] Orchestration with Airflow
 - [x] CI/CD with security scanning and image publishing
-- [ ] Power BI dashboard
-- [ ] Streamlit app
-- [ ] Cloud deployment on AWS
+
+**v2.0.0: fund analytics API and web app**
+- [x] Read-only REST API over Gold
+- [ ] Streamlit web app: fund search, comparison with peers and source drill-down
+- [ ] Public deployment of both
+
+**v3.0.0: natural-language analytics assistant**
+- [ ] Questions in plain language, answered with SQL over Gold (text-to-SQL)
+- [ ] Answers from official fund prospectuses, with citations (RAG)
+
+**v4.0.0: lakehouse and cloud**
+- [ ] Silver on Delta Lake and a proof of concept on Databricks
+- [ ] Deployment on AWS, with the infrastructure defined in Terraform
 
 ## Disclaimer and license
 

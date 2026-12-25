@@ -51,7 +51,7 @@ jobs:
 
       # -ll: only medium and high severity
       - name: Bandit
-        run: bandit -r ingestion spark dags -ll -q
+        run: bandit -r ingestion spark dags api -ll -q
 
   # SCA: software composition analysis of third-party dependencies
   deps-audit:
@@ -204,7 +204,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [ingestion, spark, dbt]
+        service: [ingestion, spark, dbt, api]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
