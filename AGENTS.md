@@ -545,7 +545,7 @@ Potential marts:
 │   └── dbt_project.yml
 │
 ├── bi/                         # Gold export to Parquet (consumed by the API)
-├── api/                        # read-only queries over Gold (query layer for the v2 API)
+├── api/                        # read-only REST API over Gold (FastAPI)
 ├── docker/                     # Dockerfile per stage
 ├── requirements/               # pinned dependencies per stage
 ├── data/                       # local only (gitignored)

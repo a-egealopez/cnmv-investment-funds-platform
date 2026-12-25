@@ -135,6 +135,76 @@ def search_funds(
     ]
 
 
+class FundHeader(TypedDict):
+    fund_id: str
+    display_name: str
+    manager_name: str
+    manager_group_name: str
+    depositary_name: str
+    vocation: str
+    is_active: bool
+    is_in_panorama: bool
+    default_class_number: int
+
+
+# default_class_number: representative class, else lowest active, else lowest.
+_GET_FUND_SQL = """
+with fund_classes as (
+    select c.compartment_id,
+           c.class_number,
+           coalesce(s.is_active, false) as is_active,
+           coalesce(s.is_representative, false) as is_representative,
+           coalesce(s.is_in_panorama, false) as is_in_panorama
+    from dim_class c
+    left join mart_fund_class_status s using (class_id)
+    where c.compartment_id = $compartment_id
+),
+class_summary as (
+    select compartment_id,
+           bool_or(is_active) as is_active,
+           bool_or(is_in_panorama) as is_in_panorama,
+           first(
+               class_number
+               order by is_representative desc, is_active desc, class_number
+           ) as default_class_number
+    from fund_classes
+    group by compartment_id
+)
+select d.registration_number || '-' || d.compartment_number as fund_id,
+       d.display_name,
+       d.manager_name,
+       d.manager_group_name,
+       d.depositary_name,
+       d.vocation,
+       cs.is_active,
+       cs.is_in_panorama,
+       cs.default_class_number
+from dim_compartment d
+join class_summary cs using (compartment_id)
+"""
+
+
+def get_fund(con: duckdb.DuckDBPyConnection, fund_id: str) -> FundHeader | None:
+    """Fund header and default share class, or None if malformed or unknown."""
+    compartment_id = resolve_fund_id(con, fund_id)
+    if compartment_id is None:
+        return None
+    row = con.execute(_GET_FUND_SQL, {"compartment_id": compartment_id}).fetchone()
+    if row is None:
+        raise RuntimeError(f"Gold is inconsistent: fund {fund_id} has no share class")
+    return FundHeader(
+        fund_id=row[0],
+        display_name=row[1],
+        manager_name=row[2],
+        manager_group_name=row[3],
+        depositary_name=row[4],
+        vocation=row[5],
+        is_active=row[6],
+        is_in_panorama=row[7],
+        default_class_number=row[8],
+    )
+
+
 class RunMeta(TypedDict):
     as_of_period: str
     as_of_date: date

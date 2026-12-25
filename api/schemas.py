@@ -1,0 +1,121 @@
+"""Pydantic response models: the public contract of the API."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+
+class Health(BaseModel):
+    status: str = Field(description="Always `ok` while the API is up.", examples=["ok"])
+    version: str = Field(
+        description="Deployed application version; `dev` in a local run.",
+        examples=["2.0.0"],
+    )
+
+
+class Meta(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    as_of_date: date = Field(
+        description="Last day with NAV data up to the cut-off.", examples=["2026-08-31"]
+    )
+    built_at: datetime = Field(
+        description="When the Gold layer was built.",
+        examples=["2026-12-15T15:00:00Z"],
+    )
+    total_aum_managed: float = Field(
+        description="Total assets under management at the cut-off, in EUR.",
+        examples=[493000000000.0],
+    )
+    n_manager_groups_active: int = Field(
+        description="Management groups with assets in the cut-off month.", examples=[80]
+    )
+    n_funds_active: int = Field(
+        description="Funds with at least one active share class at the cut-off.",
+        examples=[1650],
+    )
+    n_months: int = Field(
+        description="Months of history up to the cut-off.", examples=[80]
+    )
+
+
+class Fund(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    display_name: str = Field(
+        description="Fund name, with the compartment name if it has several.",
+        examples=["EXAMPLE FIXED INCOME, FI"],
+    )
+    manager_name: str = Field(
+        description="Management company.", examples=["EXAMPLE ASSET MANAGEMENT, SGIIC"]
+    )
+    manager_group_name: str = Field(
+        description="Group the management company belongs to.",
+        examples=["EXAMPLE GROUP"],
+    )
+    depositary_name: str = Field(
+        description="Institution that holds the fund's assets.",
+        examples=["EXAMPLE BANK, S.A."],
+    )
+    vocation: str = Field(
+        description="CNMV investment category, in Spanish.",
+        examples=["Renta Fija Euro"],
+    )
+    is_active: bool = Field(
+        description="Whether any share class is active at the cut-off.", examples=[True]
+    )
+    is_in_panorama: bool = Field(
+        description="Whether the fund can be compared with its peers.", examples=[True]
+    )
+    default_class_number: int = Field(
+        description=(
+            "Share class to show first: the representative one, else the lowest-numbered "
+            "active one, else the lowest-numbered."
+        ),
+        examples=[1],
+    )
+
+
+class FundSearchItem(BaseModel):
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    display_name: str = Field(
+        description="Fund name, with the compartment name if it has several.",
+        examples=["EXAMPLE FIXED INCOME, FI"],
+    )
+    manager_group_name: str = Field(
+        description="Group the management company belongs to.",
+        examples=["EXAMPLE GROUP"],
+    )
+    vocation: str = Field(
+        description="CNMV investment category, in Spanish.",
+        examples=["Renta Fija Euro"],
+    )
+    is_active: bool = Field(
+        description="Whether any share class is active at the cut-off.", examples=[True]
+    )
+    is_in_panorama: bool = Field(
+        description="Whether the fund can be compared with its peers.", examples=[True]
+    )
+
+
+class FundSearch(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    count: int = Field(
+        description="Number of funds returned, at most `limit`.", examples=[1]
+    )
+    items: list[FundSearchItem] = Field(
+        description="Matching funds: active first, then by assets under management."
+    )

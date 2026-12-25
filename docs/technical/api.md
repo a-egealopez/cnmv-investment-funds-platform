@@ -1,8 +1,8 @@
 # API Decisions
 
-Decisions behind `api/queries.py`, the read-only query layer over the Gold export
-that the v2 API and web app are built on. Each entry: the problem, what was
-decided, and why. Endpoint and deployment decisions are added as the API grows.
+Decisions behind the read-only API over the Gold export: the query layer
+(`api/queries.py`) and the FastAPI application built on it. Each entry: the
+problem, what was decided, and why.
 
 ## Queries read the Parquet export, not the dbt database
 
@@ -91,6 +91,66 @@ class) and months of history up to the cut-off.
 **Why.** All four describe the same moment, which AUM requires. They differ
 on purpose from the coverage figures in the README, which count every
 compartment and management group ever reported.
+
+## Default share class
+
+**Problem.** A fund page has to open on one share class, but only funds in the
+panorama have a representative one.
+
+**Decision.** `get_fund` returns `default_class_number`: the representative
+class; if there is none, the lowest-numbered active class; if none is active,
+the lowest-numbered class.
+
+**Why.** Every fund gets a value, including closed ones. It is a navigation
+rule, not an analytical one: "representative" keeps its meaning in Gold.
+
+## One connection per process, one cursor per request
+
+**Problem.** FastAPI serves requests from several threads, and a DuckDB
+connection is not safe to share between them.
+
+**Decision.** The application opens Gold once at startup and gives each request
+its own cursor (`api/deps.py`). Startup runs `get_meta` and fails if Gold is
+missing or incomplete.
+
+**Why.** Cursors are cheap and share the same views. `connect` accepts an empty
+directory, so without the startup check the API would run with no data and
+`/health` would still answer `ok`.
+
+## Response models are separate from the query types
+
+**Problem.** The query layer already returns typed dicts, and the API needs a
+documented contract.
+
+**Decision.** `api/schemas.py` defines the Pydantic response models. Field names
+follow the Gold columns, and fund responses include `as_of_period`.
+
+**Why.** A new column in a query is not published until it is added to the
+model. Flags such as `is_active` only make sense at a known date.
+
+## Status codes: 422, 404 and empty results
+
+**Problem.** A malformed request, an unknown fund and a search with no matches
+are different situations for the client.
+
+**Decision.** Malformed fund IDs and invalid parameters return 422, including a
+`limit` above 100. A well-formed ID with no fund returns 404. A search with no
+matches, or with an empty `q`, returns 200 and an empty list.
+
+**Why.** The API rejects a `limit` above 100 instead of lowering it silently, so
+no client assumes it received more funds than it did. `search_funds` keeps its
+own cap for callers that do not go through the API.
+
+## Endpoints are grouped in routers
+
+**Problem.** Most endpoints will be about funds, and they need the same cursor
+dependency as the ones in `main.py`.
+
+**Decision.** Fund endpoints live in `api/routers/funds.py`, shared
+dependencies in `api/deps.py`, and `/health` and `/meta` in `api/main.py`.
+
+**Why.** `main.py` imports the routers, so a dependency defined there would
+create a circular import.
 
 ## Tests run against a hand-built Gold fixture
 
