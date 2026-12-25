@@ -8,7 +8,8 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![PySpark](https://img.shields.io/badge/PySpark-4.3-E25A1C?logo=apachespark&logoColor=white)
 ![dbt](https://img.shields.io/badge/dbt--core-1.12-FF694B?logo=dbt&logoColor=white)
-![DuckDB](https://img.shields.io/badge/DuckDB-dbt--duckdb_1.11-FFF000?logo=duckdb&logoColor=black)
+![DuckDB](https://img.shields.io/badge/DuckDB-dbt--duckdb_1.12-FFF000?logo=duckdb&logoColor=black)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)
 ![Airflow](https://img.shields.io/badge/Airflow-3.4-017CEE?logo=apacheairflow&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
@@ -79,6 +80,7 @@ Each stage runs in its own Docker container and Airflow runs the whole chain eve
 | **Parquet** | Storage format | Columnar, typed and compact, and Spark, DuckDB and Power BI all read it |
 | **dbt Core** | Transformations | SQL models with tests, documentation and lineage built in |
 | **DuckDB** | Analytical database | Fast analytical SQL inside the process, with no server to run |
+| **FastAPI** | REST API | Validates every request and response, and generates the interactive documentation from the code |
 | **Apache Airflow** | Orchestration | Scheduling and retries, with each stage in its own container so Airflow stays clean |
 | **Docker Compose** | Packaging | Every stage runs the same way on a laptop, in CI and under Airflow |
 | **GitHub Actions** | CI/CD | Every push is linted, scanned and tested, and images are published to GHCR |
@@ -233,7 +235,7 @@ Workflows run with a read-only token by default, and only the publish job can wr
 | | [key_findings.sql](docs/analytics/key_findings.sql) | The queries behind every figure in Key findings |
 | Technical | [architecture.md](docs/technical/architecture.md) | Stack, data layers, pipeline and design decisions |
 | | [parsing_decisions.md](docs/technical/parsing_decisions.md) | How each CNMV XML file is turned into a Silver table, and why |
-| | [api.md](docs/technical/api.md) | How the read-only query layer over Gold works, and why |
+| | [api.md](docs/technical/api.md) | How the read-only API and its query layer over Gold work, and why |
 | dbt | [dbt docs](https://a-egealopez.github.io/cnmv-investment-funds-platform/) | Every model and column, tests and the interactive lineage graph (descriptions in Spanish) |
 | Notebooks | [exploration/](notebooks/exploration/) | Profiling of the raw sources that set the cleaning rules and thresholds |
 
@@ -274,6 +276,23 @@ docker compose -f airflow/docker-compose.yml up -d
 
 Open http://localhost:8080 (user and password `airflow`), unpause `cnmv_pipeline` and trigger it. The first command only configures `airflow/.env` once. Intended for local use.
 
+### Run the API
+
+A read-only REST API serves the Gold export. It needs the data from a pipeline run and the Python environment from [Development](#development):
+
+```bash
+uvicorn api.main:app
+```
+
+Interactive documentation is then available at <http://localhost:8000/docs>.
+
+| Endpoint | Returns |
+|---|---|
+| `/funds?q=` | Funds matching a name, manager or ISIN; accents and case are ignored |
+| `/funds/{fund_id}` | Fund header and default share class, e.g. `/funds/4720-0` |
+| `/meta` | Data cut-off, build time and headline figures |
+| `/health` | Application status and version |
+
 ## Development
 
 Everything CI checks can also be run locally, without Docker and without downloading any CNMV data. You need Python 3.12 and Java 17 or later (PySpark runs on the JVM).
@@ -305,7 +324,7 @@ dbt build --project-dir dbt --profiles-dir dbt --target ci --exclude assert_pano
 
 The fixture covers less than three years, so the panorama is empty by design and the test that expects rows in it is skipped.
 
-**Query layer.** The read-only queries in `api/queries.py` run against a small synthetic Gold dataset that pytest builds on the fly, so `pytest -q` covers them with no extra step. After a full pipeline run, the same suite also checks that the fixture's columns and types still match the real Gold export, so a change in dbt cannot leave the queries tested against an outdated copy.
+**API.** The queries and the endpoints run against a small synthetic Gold dataset that pytest builds on the fly, so `pytest -q` covers them with no extra step and no running server. After a full pipeline run, the same suite also checks that the fixture's columns and types still match the real Gold export, so a change in dbt cannot leave the queries tested against an outdated copy.
 
 **Against official figures.** After a full pipeline run, the scripts in `tests/integration/` compare the results with the returns and flows the CNMV publishes, which confirms the calculations on the real data and not only on the fixture.
 
@@ -323,7 +342,7 @@ The fixture covers less than three years, so the panorama is empty by design and
 │   ├── seeds/
 │   └── tests/            Singular data tests
 ├── bi/                   Gold export to Parquet
-├── api/                  Read-only queries over Gold (the API is built on top in v2)
+├── api/                  Read-only REST API over Gold (FastAPI)
 ├── dags/                 Airflow DAG
 ├── airflow/              Airflow image and Compose file
 ├── docker/               One Dockerfile per stage

@@ -144,6 +144,43 @@ def test_clamp_limit(limit, expected):
     assert queries._clamp_limit(limit) == expected
 
 
+def test_get_fund_returns_gold_named_fields(con):
+    assert queries.get_fund(con, "9990-0") == {
+        "fund_id": "9990-0",
+        "display_name": "EXAMPLE FIXED INCOME, FI",
+        "manager_name": "NORTE GESTIÓN, SGIIC, S.A.",
+        "manager_group_name": "GRUPO FICTICIO",
+        "depositary_name": "BANCO FICTICIO, S.A.",
+        "vocation": "Renta Fija Euro",
+        "is_active": True,
+        "is_in_panorama": True,
+        "default_class_number": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    ("fund_id", "is_active", "is_in_panorama", "default_class_number"),
+    [
+        ("9994-0", True, True, 2),  # representative, although class 1 is active
+        ("9993-0", True, False, 2),  # no representative: lowest active
+        ("9991-0", False, False, 0),  # none active: lowest
+    ],
+)
+def test_get_fund_status_and_default_class(
+    con, fund_id, is_active, is_in_panorama, default_class_number
+):
+    fund = queries.get_fund(con, fund_id)
+    assert fund is not None
+    assert fund["is_active"] is is_active
+    assert fund["is_in_panorama"] is is_in_panorama
+    assert fund["default_class_number"] == default_class_number
+
+
+@pytest.mark.parametrize("fund_id", ["9999-9", "abc"])
+def test_get_fund_unknown_or_malformed_returns_none(con, fund_id):
+    assert queries.get_fund(con, fund_id) is None
+
+
 def test_get_meta_returns_cutoff_and_headline_figures(con):
     assert queries.get_meta(con) == {
         "as_of_period": "202608",

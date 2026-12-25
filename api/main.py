@@ -1,0 +1,60 @@
+"""FastAPI application: metadata, database lifecycle and health check."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from api import queries, schemas
+from api.deps import Cursor
+from api.routers import funds
+from config import EXPORTS_DIR
+
+GOLD_EXPORT_DIR = EXPORTS_DIR / "gold_bi"
+# Set when the image is built; "dev" marks a run from the working copy.
+APP_VERSION = os.environ.get("APP_VERSION", "dev")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Open Gold once at startup and close it at shutdown."""
+    con = queries.connect(GOLD_EXPORT_DIR)
+    try:
+        queries.get_meta(con)  # fail at startup if Gold is missing or incomplete
+        app.state.con = con
+        yield
+    finally:
+        con.close()
+
+
+app = FastAPI(
+    title="CNMV Investment Funds API",
+    summary="Read-only API over official CNMV investment fund data.",
+    description="Analytical signals built from public data, not investment advice.",
+    version=APP_VERSION,
+    lifespan=lifespan,
+)
+app.include_router(funds.router)
+
+
+@app.get(
+    "/health",
+    response_model=schemas.Health,
+    tags=["meta"],
+    summary="Liveness check and deployed version",
+)
+def health() -> dict[str, str]:
+    return {"status": "ok", "version": APP_VERSION}
+
+
+@app.get(
+    "/meta",
+    response_model=schemas.Meta,
+    tags=["meta"],
+    summary="Data cut-off, build time and headline figures",
+)
+def meta(cursor: Cursor) -> queries.RunMeta:
+    return queries.get_meta(cursor)

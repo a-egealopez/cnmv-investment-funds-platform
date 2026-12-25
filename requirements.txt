@@ -2,6 +2,7 @@
 -r requirements/ingestion.txt
 -r requirements/spark.txt
 -r requirements/dbt.txt
+-r requirements/api.txt
 
 # Development only
 matplotlib==3.11.2
@@ -11,3 +12,4 @@ pre-commit==4.7.0
 ruff==0.17.1
 pyright==1.1.414
 pytest
+httpx2==2.18.2

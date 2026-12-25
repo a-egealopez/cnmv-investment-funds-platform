@@ -32,6 +32,7 @@ def create_dim_compartment(con: duckdb.DuckDBPyConnection) -> None:
             display_name        VARCHAR,
             manager_name        VARCHAR,
             manager_group_name  VARCHAR,
+            depositary_name     VARCHAR,
             vocation            VARCHAR
         )
         """
@@ -39,11 +40,11 @@ def create_dim_compartment(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         insert into dim_compartment values
-            (1, 9990, 0, 'EXAMPLE FIXED INCOME, FI', 'NORTE GESTIÓN, SGIIC, S.A.', 'GRUPO FICTICIO', 'Renta Fija Euro'),
-            (2, 9991, 0, 'EXAMPLE CLOSED, FI', 'ALFA ASESORES, SGIIC, S.A.', 'ALFA', 'Global'),
-            (3, 9992, 1, 'EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B', 'ALFA ASESORES, SGIIC, S.A.', 'ALFA', 'Renta Variable Internacional'),
-            (4, 9993, 0, 'EXAMPLE RECENT, FI', 'SUR CAPITAL, SGIIC, S.A.', 'SUR CAPITAL', 'Sin vocación'),
-            (5, 9994, 0, 'SELECCIÓN RENTA FIJA, FI', 'NORTE GESTIÓN, SGIIC, S.A.', 'GRUPO FICTICIO', 'Renta Fija Euro')
+            (1, 9990, 0, 'EXAMPLE FIXED INCOME, FI', 'NORTE GESTIÓN, SGIIC, S.A.', 'GRUPO FICTICIO', 'BANCO FICTICIO, S.A.', 'Renta Fija Euro'),
+            (2, 9991, 0, 'EXAMPLE CLOSED, FI', 'ALFA ASESORES, SGIIC, S.A.', 'ALFA', 'BANCO FICTICIO, S.A.', 'Global'),
+            (3, 9992, 1, 'EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B', 'ALFA ASESORES, SGIIC, S.A.', 'ALFA', 'BANCO FICTICIO, S.A.', 'Renta Variable Internacional'),
+            (4, 9993, 0, 'EXAMPLE RECENT, FI', 'SUR CAPITAL, SGIIC, S.A.', 'SUR CAPITAL', 'BANCO FICTICIO, S.A.', 'Sin vocación'),
+            (5, 9994, 0, 'SELECCIÓN RENTA FIJA, FI', 'NORTE GESTIÓN, SGIIC, S.A.', 'GRUPO FICTICIO', 'BANCO FICTICIO, S.A.', 'Renta Fija Euro')
         """
     )
 
@@ -99,8 +100,8 @@ def create_mart_fund_class_status(con: duckdb.DuckDBPyConnection) -> None:
             (300, true, true, true),
             (401, false, false, false),
             (402, true, false, false),
-            (501, true, true, true),
-            (502, true, false, false)
+            (501, true, false, false),
+            (502, true, true, true)
         """
     )
 
