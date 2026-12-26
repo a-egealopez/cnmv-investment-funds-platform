@@ -130,20 +130,17 @@ else:
                 "Category", help=components.CATEGORY_HELP
             ),
             "return": st.column_config.NumberColumn(
-                "3y return (ann.)",
+                "3y annualised return",
                 format="percent",
-                help="Average return per year over the last 3 years.",
             ),
             "drawdown": st.column_config.NumberColumn(
-                "3y worst fall",
+                "3y max drawdown",
                 format="percent",
-                help="Largest fall from a peak in the last 3 years (maximum drawdown).",
             ),
             "sortino": st.column_config.NumberColumn(
-                "3y Sortino",
+                "3y Sortino ratio",
                 format="%.2f",
-                help="Return above the risk-free rate (€STR) per unit of downside "
-                "risk. Not comparable between categories, so the column is not in "
+                help="Risk-free rate: €STR. Not comparable between categories, so the column is not in "
                 "order.",
             ),
         },

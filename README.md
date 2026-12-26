@@ -304,7 +304,7 @@ It is not part of the pipeline, so a plain `docker compose up` does not start it
 
 ### Run the web app
 
-The web app searches funds and shows the watchlist. It reads everything from the API, so start the API first. Then, in the Python environment from [Development](#development):
+The web app searches funds, shows the watchlist and opens a profile per fund: performance, peers and official sources. It reads everything from the API, so start the API first. Then, in the Python environment from [Development](#development):
 
 ```bash
 streamlit run app/streamlit_app.py

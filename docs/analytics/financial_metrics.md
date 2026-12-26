@@ -62,6 +62,8 @@ Two cases are excluded from the ranking, with the reason recorded in `sortino_st
 - `no_downside`: the fund never had a week below the risk-free rate (or almost never, below `min_downside_dev`) and has a positive excess return. A flat price cannot cause this, because a flat week is already below a positive rate. It points to smoothed valuations or interest accrual, and giving it the top rank would not be defensible.
 - `stagnant`: zero volatility and no excess return.
 
+**No 1-year Sortino.** Return, volatility and drawdown are shown at 1, 3 and 5 years, but the Sortino only at 3 and 5; the web app shows `n/a` at 1 year. One year has only 52 weekly returns, and about 23 of them fall below €STR in the median ranked fund, so a single week decides too much. Leaving out the worst week changes the 1-year ratio of the median fund by 0.94, against 0.47 at 3 years and 0.19 at 5 (ranked funds, cut-off August 2026). `n/a` means that the ratio is not computed on purpose; `—` means that the fund lacks the history.
+
 The Sortino ranking screens past performance. Persistence at the top of fund rankings is weak (see the S&P scorecard in References), so it does not predict future results.
 
 ## Peer ranking
