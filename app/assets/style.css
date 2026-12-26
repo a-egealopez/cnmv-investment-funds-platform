@@ -1,0 +1,22 @@
+/* Only what the theme in .streamlit/config.toml cannot do: the top bar, the
+   coloured edge of the boxes and the header of the static tables. These names
+   are internal to Streamlit: if a new version changes them, the page loses the
+   colour and nothing else. */
+header[data-testid="stHeader"] {
+  background: #cfcbee;
+}
+
+[data-testid="stMetric"] {
+  background: #ffffff;
+  border-left: 5px solid #4338ca !important;
+}
+
+.st-key-rating {
+  background: #ffffff;
+  border-left: 5px solid #2dd4bf !important;
+}
+
+[data-testid="stTable"] thead :is(th, td) {
+  background: #1e1b4b;
+  color: #ffffff !important;
+}

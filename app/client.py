@@ -87,3 +87,39 @@ def get_fund(fund_id: str) -> dict[str, Any] | None:
     if response.status_code in (404, 422):
         return None
     return _json(response)
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_classes(fund_id: str) -> list[dict[str, Any]]:
+    """Share classes of a known fund, active or not."""
+    return _json(_get(f"/funds/{fund_id}/classes"))["items"]
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_class_nav(fund_id: str, class_number: int) -> list[dict[str, Any]]:
+    """Weekly NAV of a share class, oldest first."""
+    return _json(_get(f"/funds/{fund_id}/classes/{class_number}/nav"))["items"]
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_peers(fund_id: str) -> list[dict[str, Any]]:
+    """Ranked funds of the same category, best first; empty if it is not ranked."""
+    return _json(_get(f"/funds/{fund_id}/peers"))["items"]
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_peer_growth(fund_id: str, since: str) -> list[dict[str, Any]]:
+    """Weekly median growth of the category, 100 in the week of since."""
+    return _json(_get(f"/funds/{fund_id}/peers/growth", {"since": since}))["items"]
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_sources(fund_id: str) -> list[dict[str, Any]]:
+    """Official files behind a fund, latest first."""
+    return _json(_get(f"/funds/{fund_id}/sources"))["items"]
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_estr() -> list[dict[str, Any]]:
+    """Weekly compounded €STR index, oldest first."""
+    return _json(_get("/benchmark/estr"))["items"]

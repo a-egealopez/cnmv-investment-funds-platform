@@ -7,9 +7,14 @@ import client
 import streamlit as st
 
 ASSETS = Path(__file__).parent / "assets"
+METHODOLOGY_URL = (
+    "https://github.com/a-egealopez/cnmv-investment-funds-platform/"
+    "blob/master/docs/analytics/financial_metrics.md"
+)
 
 st.set_page_config(page_icon=str(ASSETS / "favicon.svg"), layout="wide")
 st.logo(str(ASSETS / "logo.svg"), size="large")
+st.html(ASSETS / "style.css")
 
 page = st.navigation(
     [
@@ -51,5 +56,6 @@ except client.ApiError:
 st.caption(
     "Source: [CNMV](https://www.cnmv.es) and [ECB](https://data.ecb.europa.eu) (€STR). "
     "Analytical signals built on public data, not investment advice. "
-    "Metrics are IberForge's own calculations, not official CNMV figures."
+    f"Metrics are IberForge's own calculations ([methodology]({METHODOLOGY_URL})), "
+    "not official CNMV figures."
 )
