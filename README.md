@@ -295,6 +295,16 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 
 It is not part of the pipeline, so a plain `docker compose up` does not start it. To work on the code without Docker, run `uvicorn api.main:app --reload` in the Python environment from [Development](#development).
 
+### Run the web app
+
+The web app searches funds and shows the watchlist. It reads everything from the API, so start the API first. Then, in the Python environment from [Development](#development):
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+Open <http://localhost:8501>. Set `API_URL` if the API is not on `http://127.0.0.1:8000`. Design decisions are in [docs/technical/web_app.md](docs/technical/web_app.md).
+
 ## Development
 
 Everything CI checks can also be run locally, without Docker and without downloading any CNMV data. You need Python 3.12 and Java 17 or later (PySpark runs on the JVM).
@@ -345,10 +355,11 @@ The fixture covers less than three years, so the panorama is empty by design and
 │   └── tests/            Singular data tests
 ├── bi/                   Gold export to Parquet
 ├── api/                  Read-only REST API over Gold (FastAPI)
+├── app/                  Web app (Streamlit)
 ├── dags/                 Airflow DAG
 ├── airflow/              Airflow image and Compose file
 ├── docker/               One Dockerfile per stage, plus the API
-├── requirements/         Pinned dependencies per stage and for the API
+├── requirements/         Pinned dependencies per stage, the API and the web app
 ├── tests/
 │   ├── unit/             pytest suite
 │   ├── integration/      Validation against official CNMV figures

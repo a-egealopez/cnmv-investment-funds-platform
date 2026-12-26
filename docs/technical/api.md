@@ -159,11 +159,14 @@ to the deployment (#17).
 
 **Problem.** Once deployed, there has to be a way to know which code is running.
 
-**Decision.** The image takes `APP_VERSION` as a build argument and `/health`
-returns it. CD passes `sha-<commit>`, the same value as the image tag. Local
+**Decision.** `/health` returns two values. `version` is the release number,
+written by hand in `api/__init__.py`. `commit` comes from the `APP_COMMIT` build
+argument: CD passes `sha-<commit>`, the same value as the image tag, and local
 builds and runs report `dev`.
 
-**Why.** The response of `/health` identifies the exact image and commit.
+**Why.** The version is for people, and the web app shows it. The commit
+identifies the exact image, which is what a deployment check needs, because
+several commits share one version.
 
 ## Response models are separate from the query types
 

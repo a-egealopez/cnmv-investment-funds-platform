@@ -213,6 +213,8 @@ def test_list_watchlist_returns_selected_funds_by_rank(con):
             "fund_id": "9994-0",
             "display_name": "SELECCIÓN RENTA FIJA, FI",
             "vocation": "Renta Fija Euro",
+            "cagr_3y": 0.05,
+            "max_drawdown_3y": 0.02,
             "sortino_3y": 1.9,
         },
         {
@@ -220,6 +222,8 @@ def test_list_watchlist_returns_selected_funds_by_rank(con):
             "fund_id": "9992-1",
             "display_name": "EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B",
             "vocation": "Renta Variable Internacional",
+            "cagr_3y": 0.12,
+            "max_drawdown_3y": 0.08,
             "sortino_3y": 3.1,
         },
     ]

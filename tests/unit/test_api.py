@@ -4,7 +4,7 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
-from api import main
+from api import __version__, main
 from tests.fixtures.build_gold_fixture import build_fixture
 
 
@@ -21,7 +21,11 @@ def client(tmp_path_factory):
 def test_health_returns_status_and_version(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": main.APP_VERSION}
+    assert response.json() == {
+        "status": "ok",
+        "version": __version__,
+        "commit": main.APP_COMMIT,
+    }
 
 
 def test_meta_returns_cutoff_and_headline_figures(client):
@@ -127,6 +131,8 @@ def test_watchlist_returns_selected_funds_by_rank(client):
                 "fund_id": "9994-0",
                 "display_name": "SELECCIÓN RENTA FIJA, FI",
                 "vocation": "Renta Fija Euro",
+                "cagr_3y": 0.05,
+                "max_drawdown_3y": 0.02,
                 "sortino_3y": 1.9,
             },
             {
@@ -134,6 +140,8 @@ def test_watchlist_returns_selected_funds_by_rank(client):
                 "fund_id": "9992-1",
                 "display_name": "EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B",
                 "vocation": "Renta Variable Internacional",
+                "cagr_3y": 0.12,
+                "max_drawdown_3y": 0.08,
                 "sortino_3y": 3.1,
             },
         ],

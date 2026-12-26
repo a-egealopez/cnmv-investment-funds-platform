@@ -50,7 +50,7 @@ jobs:
           push: true
           # Only the API image declares it; /health reports the same value as the image tag
           build-args: |
-            APP_VERSION=sha-${{ github.event.workflow_run.head_sha }}
+            APP_COMMIT=sha-${{ github.event.workflow_run.head_sha }}
           tags: |
             ghcr.io/${{ github.repository }}/cnmv-${{ matrix.service }}:sha-${{ github.event.workflow_run.head_sha }}
             ghcr.io/${{ github.repository }}/cnmv-${{ matrix.service }}:latest

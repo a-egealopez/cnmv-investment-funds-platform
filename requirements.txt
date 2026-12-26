@@ -3,6 +3,7 @@
 -r requirements/spark.txt
 -r requirements/dbt.txt
 -r requirements/api.txt
+-r requirements/app.txt
 
 # Development only
 matplotlib==3.11.2
