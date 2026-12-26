@@ -114,6 +114,9 @@ macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+# Writes the Gold table meta_test_results.
+on-run-end: ["{{ save_test_results() }}"]
+
 models:
   cnmv:
     staging:

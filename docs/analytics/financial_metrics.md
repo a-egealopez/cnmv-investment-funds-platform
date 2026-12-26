@@ -199,6 +199,7 @@ This process found and fixed two defects:
 ## Known limitations
 
 - **Distribution classes.** Most classes accumulate income, so their NAV already includes it and NAV returns are total returns. Distribution classes are the exception: their NAV drops at each payout. In FONDTRIM 202512, 81 of 3,069 classes (2.6%) reported a dividend, with a median of 1.3% of NAV. Their returns are not adjusted and are slightly understated.
+- **Umbrella funds.** FONDTRIM gives every compartment of an umbrella fund the same vocation, even when they invest in different assets, so some compartments are ranked against the wrong peers. For example, *Fineco Investment Office/Renta Variable Global* is ranked as Renta Fija Euro. With the August 2026 data, 198 of the 1,112 ranked funds, 2 of them in the watchlist, are compartments of an umbrella fund with several active ones. Many may be in the right category, but the source does not say which. Pending in [#36](https://github.com/a-egealopez/cnmv-investment-funds-platform/issues/36).
 - **Noise.** A 3-year weekly series has about 156 observations, so small differences between close peers should not be over-read.
 - **Survivorship.** Funds that were merged or liquidated before the cut-off are not ranked.
 

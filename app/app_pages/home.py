@@ -1,5 +1,8 @@
 """Landing page: fund search, headline figures, examples and watchlist."""
 
+from datetime import date, datetime
+from typing import Any
+
 import client
 import components
 import streamlit as st
@@ -14,6 +17,23 @@ EXAMPLES = {
 
 def search_group() -> None:
     st.session_state.q = st.session_state.open_group.label
+
+
+def build_summary(status: dict[str, Any]) -> str:
+    built = datetime.fromisoformat(status["built_at"])
+    period = status["as_of_period"]
+    cutoff = date(int(period[:4]), int(period[4:]), 1)
+    text = f"Last build {built.day} {built:%B %Y} · Data cut-off {cutoff:%B %Y}"
+    if status["tests_total"] is None:
+        return text
+    text += (
+        f" · {status['tests_passed']} of {status['tests_total']} data quality tests "
+        "passed"
+    )
+    warned = status["tests_warned"]
+    if warned:
+        text += f", {warned} {'warning' if warned == 1 else 'warnings'}"
+    return text
 
 
 st.title("Search and compare Spanish investment funds")
@@ -91,6 +111,7 @@ else:
             "Management groups", f"{meta['n_manager_groups_active']:,}", border=True
         )
         st.metric("Months of history", f"{meta['n_months']:,}", border=True)
+    st.caption(build_summary(client.get_build_status()))
 
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown("**Not sure where to start?**", width="content")

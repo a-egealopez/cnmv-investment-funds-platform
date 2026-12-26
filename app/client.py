@@ -69,6 +69,12 @@ def get_meta() -> dict[str, Any]:
 
 
 @st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
+def get_build_status() -> dict[str, Any]:
+    """Date, cut-off and data test results of the last build."""
+    return _json(_get("/pipeline"))
+
+
+@st.cache_data(ttl=DATA_TTL_SECONDS, show_spinner=False)
 def get_watchlist() -> list[dict[str, Any]]:
     """Selected funds, best rank first."""
     return _json(_get("/watchlist"))["items"]

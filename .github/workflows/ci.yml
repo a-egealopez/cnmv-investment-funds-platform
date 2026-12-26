@@ -184,6 +184,14 @@ jobs:
           --exclude assert_panorama_not_empty
           --vars '{as_of_period: "202605", silver_root: "tests/fixtures/silver", raw_root: "tests/fixtures/raw"}'
 
+      # The table comes from an on-run-end macro, which no dbt test can check
+      - name: Test results are saved in Gold
+        run: >-
+          python -c "import duckdb;
+          row = duckdb.connect('data/gold/cnmv_ci.duckdb').execute('select tests_total,
+          tests_passed + tests_warned from meta_test_results join meta_run using (built_at)').fetchone();
+          print(row); assert row and row[0] == row[1] > 0"
+
       # Docs come from the same commit as the code; the catalog holds types only, no row counts
       - name: dbt docs
         run: >-

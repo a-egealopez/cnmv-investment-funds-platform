@@ -298,6 +298,7 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 | `/benchmark/estr` | Weekly compounded €STR index |
 | `/watchlist` | The two funds with the best 3-year Sortino in each category, ranked |
 | `/meta` | Data cut-off, build time and headline figures |
+| `/pipeline` | Last build: date, data cut-off and data test results |
 | `/health` | Application status and version |
 
 It is not part of the pipeline, so a plain `docker compose up` does not start it. To work on the code without Docker, run `uvicorn api.main:app --reload` in the Python environment from [Development](#development).

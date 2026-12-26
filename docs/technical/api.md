@@ -94,6 +94,25 @@ class) and months of history up to the cut-off.
 on purpose from the coverage figures in the README, which count every
 compartment and management group ever reported.
 
+## The test results travel inside Gold
+
+**Problem.** The landing page shows how many data tests passed. dbt writes that in
+`run_results.json`, but each stage runs in its own container, so the file is lost
+when dbt ends. A copy on disk could also belong to another run.
+
+**Decision.** The dbt macro `save_test_results` runs at the end of `dbt build` and
+writes `meta_test_results`, one row in Gold with `built_at` and the number of
+tests run, passed and with a warning. `/pipeline` joins it with `meta_run` on
+`built_at` and returns null counts if they do not match.
+
+**Why.** The result is exported and read like any other Gold table, and it always
+belongs to the data being served. A build with `--select` does not write it, so a
+partial run never looks like a full one.
+
+**Limits.** A failed test stops the pipeline before the export, so what a visitor
+can see is a warning, not a failure. dbt does not document the table as a model;
+its columns are described in `dbt/macros/_macros.yml`.
+
 ## Default share class
 
 **Problem.** A fund page has to open on one share class, but only funds in the
