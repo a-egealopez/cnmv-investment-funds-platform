@@ -43,6 +43,85 @@ class Meta(BaseModel):
     )
 
 
+class FundMetrics(BaseModel):
+    ret_1y: float = Field(
+        description="Return over the last 52 weeks, as a fraction.",
+        examples=[0.03],
+    )
+    vol_1y: float = Field(
+        description="Annualised volatility over the last 52 weeks.",
+        examples=[0.01],
+    )
+    max_drawdown_1y: float = Field(
+        description="Largest fall from a peak in the last 52 weeks, as a positive fraction.",
+        examples=[0.005],
+    )
+    cagr_3y: float = Field(
+        description="3-year annualised return, as a fraction (0.05 is 5 %).",
+        examples=[0.05],
+    )
+    vol_3y: float = Field(
+        description="3-year annualised volatility.",
+        examples=[0.02],
+    )
+    max_drawdown_3y: float = Field(
+        description="Largest fall from a peak in 3 years, as a positive fraction.",
+        examples=[0.02],
+    )
+    sortino_3y: float = Field(
+        description="3-year Sortino ratio: return above the risk-free rate per unit of downside risk.",
+        examples=[1.9],
+    )
+    cagr_5y: float | None = Field(
+        description="5-year annualised return; null without 5 years of clean history.",
+        examples=[0.04],
+    )
+    vol_5y: float | None = Field(
+        description="5-year annualised volatility; null without 5 years of clean history.",
+        examples=[0.03],
+    )
+    max_drawdown_5y: float | None = Field(
+        description="Largest fall from a peak in 5 years; null without 5 years of clean history.",
+        examples=[0.06],
+    )
+    sortino_5y: float | None = Field(
+        description="5-year Sortino ratio; null without 5 years of clean history.",
+        examples=[1.2],
+    )
+    srri_like_class: int = Field(
+        description="Risk class from 1 to 7, similar to the SRRI but over 3 years.",
+        examples=[3],
+    )
+    sortino_status_3y: str = Field(
+        description="`ok`, or why the 3-year Sortino is not used for ranking.",
+        examples=["ok"],
+    )
+    aum: float = Field(
+        description="Assets of the whole fund at the cut-off, in EUR.",
+        examples=[250000000.0],
+    )
+    participants: int = Field(
+        description="Investors in the whole fund at the cut-off.", examples=[8400]
+    )
+
+
+class PeerPosition(BaseModel):
+    n_peers: int = Field(
+        description="Ranked funds in the same category, this one included.",
+        examples=[155],
+    )
+    peer_percentile: float = Field(
+        description="Position by 3-year Sortino, from 1 (best) to 100.", examples=[12]
+    )
+    peer_quartile: int = Field(
+        description="Quartile, from 1 (best) to 4.", examples=[1]
+    )
+    star_rating: int = Field(
+        description="Stars from 1 to 5 (best). Not an official or Morningstar rating.",
+        examples=[4],
+    )
+
+
 class Fund(BaseModel):
     as_of_period: str = Field(
         description="Data cut-off month (YYYYMM).", examples=["202608"]
@@ -82,6 +161,108 @@ class Fund(BaseModel):
             "active one, else the lowest-numbered."
         ),
         examples=[1],
+    )
+    status: str | None = Field(
+        description=(
+            "`in_panorama`, or why the default class has no comparable metrics."
+        ),
+        examples=["in_panorama"],
+    )
+    status_reason: str | None = Field(
+        description="Detail of the status, if any.", examples=[None]
+    )
+    metrics: FundMetrics | None = Field(
+        description=(
+            "Metrics of the representative class; null if the fund cannot be compared."
+        )
+    )
+    peers: PeerPosition | None = Field(
+        description=(
+            "Position among funds of the same category; null if the fund is not ranked."
+        )
+    )
+
+
+class PeerFund(BaseModel):
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    display_name: str = Field(
+        description="Fund name, with the compartment name if it has several.",
+        examples=["EXAMPLE FIXED INCOME, FI"],
+    )
+    peer_percentile: float = Field(
+        description="Position by 3-year Sortino, from 1 (best) to 100.", examples=[12]
+    )
+    cagr_3y: float = Field(description="3-year annualised return.", examples=[0.05])
+    vol_3y: float = Field(description="3-year annualised volatility.", examples=[0.02])
+    max_drawdown_3y: float = Field(
+        description="Largest fall from a peak in 3 years, as a positive fraction.",
+        examples=[0.02],
+    )
+    sortino_3y: float = Field(description="3-year Sortino ratio.", examples=[1.9])
+
+
+class FundPeers(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    vocation: str = Field(
+        description="CNMV investment category that defines the group, in Spanish.",
+        examples=["Renta Fija Euro"],
+    )
+    count: int = Field(description="Number of funds in the group.", examples=[155])
+    items: list[PeerFund] = Field(
+        description=(
+            "Ranked funds of the category, best first, including this one. Empty if "
+            "the fund is not ranked."
+        )
+    )
+
+
+class SourceFile(BaseModel):
+    source: str = Field(description="`cnmv` or `ecb`.", examples=["cnmv"])
+    source_key: str = Field(
+        description="Month of the CNMV file, or ECB series key.", examples=["202608"]
+    )
+    period: str | None = Field(
+        description="Month the file covers (YYYYMM); null for the ECB series.",
+        examples=["202608"],
+    )
+    file_name: str = Field(
+        description="Name of the stored file.", examples=["cnmv_202608.zip"]
+    )
+    url: str = Field(
+        description="Official address the file was downloaded from.",
+        examples=["https://www.cnmv.es/webservices/verdocumento/ver?e=example"],
+    )
+    sha256: str = Field(
+        description="SHA-256 of the file as downloaded.", examples=["f43558a8…"]
+    )
+    downloaded_at: datetime = Field(
+        description="When the file was downloaded.", examples=["2026-11-14T14:42:22Z"]
+    )
+
+
+class FundSources(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    count: int = Field(description="Number of files.", examples=[81])
+    items: list[SourceFile] = Field(
+        description=(
+            "CNMV files of the months the fund reports, latest first, then the €STR "
+            "file. Each CNMV file covers every fund."
+        )
     )
 
 

@@ -151,6 +151,8 @@ class FundHeader(TypedDict):
     is_active: bool
     is_in_panorama: bool
     default_class_number: int
+    status: str | None
+    status_reason: str | None
 
 
 # default_class_number: representative class, else lowest active, else lowest.
@@ -160,7 +162,9 @@ with fund_classes as (
            c.class_number,
            coalesce(s.is_active, false) as is_active,
            coalesce(s.is_representative, false) as is_representative,
-           coalesce(s.is_in_panorama, false) as is_in_panorama
+           coalesce(s.is_in_panorama, false) as is_in_panorama,
+           s.status,
+           s.status_reason
     from dim_class c
     left join mart_fund_class_status s using (class_id)
     where c.compartment_id = $compartment_id
@@ -170,9 +174,9 @@ class_summary as (
            bool_or(is_active) as is_active,
            bool_or(is_in_panorama) as is_in_panorama,
            first(
-               class_number
+               {'class_number': class_number, 'status': status, 'reason': status_reason}
                order by is_representative desc, is_active desc, class_number
-           ) as default_class_number
+           ) as default_class
     from fund_classes
     group by compartment_id
 )
@@ -184,7 +188,9 @@ select d.registration_number || '-' || d.compartment_number as fund_id,
        d.vocation,
        cs.is_active,
        cs.is_in_panorama,
-       cs.default_class_number
+       cs.default_class.class_number as default_class_number,
+       cs.default_class.status as status,
+       cs.default_class.reason as status_reason
 from dim_compartment d
 join class_summary cs using (compartment_id)
 """
@@ -208,7 +214,221 @@ def get_fund(con: duckdb.DuckDBPyConnection, fund_id: str) -> FundHeader | None:
         is_active=row[6],
         is_in_panorama=row[7],
         default_class_number=row[8],
+        status=row[9],
+        status_reason=row[10],
     )
+
+
+class FundMetrics(TypedDict):
+    ret_1y: float
+    vol_1y: float
+    max_drawdown_1y: float
+    cagr_3y: float
+    vol_3y: float
+    max_drawdown_3y: float
+    sortino_3y: float
+    cagr_5y: float | None
+    vol_5y: float | None
+    max_drawdown_5y: float | None
+    sortino_5y: float | None
+    srri_like_class: int
+    sortino_status_3y: str
+    aum: float
+    participants: int
+
+
+class PeerPosition(TypedDict):
+    n_peers: int
+    peer_percentile: float
+    peer_quartile: int
+    star_rating: int
+
+
+class FundProfile(FundHeader):
+    metrics: FundMetrics | None
+    peers: PeerPosition | None
+
+
+_GET_FUND_METRICS_SQL = """
+select ret_1y,
+       vol_1y,
+       max_drawdown_1y,
+       cagr_3y,
+       vol_3y,
+       max_drawdown_3y,
+       sortino_3y,
+       cagr_5y,
+       vol_5y,
+       max_drawdown_5y,
+       sortino_5y,
+       srri_like_class,
+       sortino_status_3y,
+       aum,
+       participants,
+       n_peers,
+       peer_percentile,
+       peer_quartile,
+       star_rating
+from mart_fund_panorama
+where compartment_id = ?
+"""
+
+
+def get_fund_profile(
+    con: duckdb.DuckDBPyConnection, fund_id: str
+) -> FundProfile | None:
+    """Header, metrics and peer position, or None if the fund is unknown.
+
+    metrics is None outside the panorama; peers is also None for the funds in it
+    that dbt does not rank.
+    """
+    header = get_fund(con, fund_id)
+    if header is None:
+        return None
+    row = con.execute(_GET_FUND_METRICS_SQL, [resolve_fund_id(con, fund_id)]).fetchone()
+    if row is None:
+        return FundProfile(**header, metrics=None, peers=None)
+    return FundProfile(
+        **header,
+        metrics=FundMetrics(
+            ret_1y=row[0],
+            vol_1y=row[1],
+            max_drawdown_1y=row[2],
+            cagr_3y=row[3],
+            vol_3y=row[4],
+            max_drawdown_3y=row[5],
+            sortino_3y=row[6],
+            cagr_5y=row[7],
+            vol_5y=row[8],
+            max_drawdown_5y=row[9],
+            sortino_5y=row[10],
+            srri_like_class=row[11],
+            sortino_status_3y=row[12],
+            aum=row[13],
+            participants=row[14],
+        ),
+        peers=None
+        if row[16] is None
+        else PeerPosition(
+            n_peers=row[15],
+            peer_percentile=row[16],
+            peer_quartile=row[17],
+            star_rating=row[18],
+        ),
+    )
+
+
+class PeerFund(TypedDict):
+    fund_id: str
+    display_name: str
+    peer_percentile: float
+    cagr_3y: float
+    vol_3y: float
+    max_drawdown_3y: float
+    sortino_3y: float
+
+
+# A fund that dbt does not rank has no peer group, so the inner join returns nothing.
+_LIST_FUND_PEERS_SQL = """
+with ranked as (
+    select p.*, d.registration_number, d.compartment_number, d.display_name, d.vocation
+    from mart_fund_panorama p
+    join dim_compartment d using (compartment_id)
+    where p.peer_percentile is not null
+)
+select r.registration_number || '-' || r.compartment_number as fund_id,
+       r.display_name,
+       r.peer_percentile,
+       r.cagr_3y,
+       r.vol_3y,
+       r.max_drawdown_3y,
+       r.sortino_3y
+from ranked r
+join ranked self on self.vocation = r.vocation
+where self.compartment_id = $compartment_id
+order by r.peer_percentile, r.sortino_3y desc, r.compartment_id
+"""
+
+
+def list_fund_peers(
+    con: duckdb.DuckDBPyConnection, fund_id: str
+) -> list[PeerFund] | None:
+    """Ranked funds of the same category, itself included, best first.
+
+    Empty if the fund is not ranked; None if it is unknown.
+    """
+    compartment_id = resolve_fund_id(con, fund_id)
+    if compartment_id is None:
+        return None
+    rows = con.execute(
+        _LIST_FUND_PEERS_SQL, {"compartment_id": compartment_id}
+    ).fetchall()
+    return [
+        PeerFund(
+            fund_id=row[0],
+            display_name=row[1],
+            peer_percentile=row[2],
+            cagr_3y=row[3],
+            vol_3y=row[4],
+            max_drawdown_3y=row[5],
+            sortino_3y=row[6],
+        )
+        for row in rows
+    ]
+
+
+class SourceFile(TypedDict):
+    source: str
+    source_key: str
+    period: str | None
+    file_name: str
+    url: str
+    sha256: str
+    downloaded_at: datetime
+
+
+# The €STR series behind the Sortino ratio (estr_series in dbt_project.yml).
+ESTR_SOURCE_KEY = "B.EU000A2QQF08.CI"
+
+# Each CNMV file covers every fund for one month: keep the months this fund reports.
+_LIST_SOURCE_FILES_SQL = """
+with fund_periods as (
+    select distinct cast(f.date_key // 100 as varchar) as period
+    from fact_nav_daily f
+    join dim_class c using (class_id)
+    where c.compartment_id = $compartment_id
+)
+select m.source, m.source_key, m.period, m.file_name, m.url, m.sha256, m.downloaded_at
+from meta_source_files m
+where (m.source = 'cnmv' and m.period in (select period from fund_periods))
+   or (m.source = 'ecb' and m.source_key = $estr_source_key)
+order by m.source, m.period desc
+"""
+
+
+def list_source_files(
+    con: duckdb.DuckDBPyConnection, fund_id: str
+) -> list[SourceFile] | None:
+    """Official files behind a fund: its CNMV months, latest first, then €STR."""
+    compartment_id = resolve_fund_id(con, fund_id)
+    if compartment_id is None:
+        return None
+    rows = con.execute(
+        _LIST_SOURCE_FILES_SQL,
+        {"compartment_id": compartment_id, "estr_source_key": ESTR_SOURCE_KEY},
+    ).fetchall()
+    return [
+        SourceFile(
+            source=row[0],
+            source_key=row[1],
+            period=row[2],
+            file_name=row[3],
+            url=row[4],
+            sha256=row[5],
+            downloaded_at=row[6],
+        )
+        for row in rows
+    ]
 
 
 class ShareClass(TypedDict):

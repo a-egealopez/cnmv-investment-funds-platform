@@ -127,7 +127,7 @@ def test_search_funds_no_results(con, q):
 
 def test_search_funds_injection_leaves_tables_intact(con):
     queries.search_funds(con, "'; drop table dim_compartment; --")
-    assert con.execute("select count(*) from dim_compartment").fetchone() == (5,)
+    assert con.execute("select count(*) from dim_compartment").fetchone() == (6,)
 
 
 def test_search_funds_applies_limit(con):
@@ -157,6 +157,8 @@ def test_get_fund_returns_gold_named_fields(con):
         "is_active": True,
         "is_in_panorama": True,
         "default_class_number": 1,
+        "status": "in_panorama",
+        "status_reason": None,
     }
 
 
@@ -190,7 +192,7 @@ def test_get_meta_returns_cutoff_and_headline_figures(con):
         "built_at": datetime(2026, 12, 15, 15, 0, tzinfo=UTC),
         "total_aum_managed": 493000000000.0,
         "n_manager_groups_active": 80,
-        "n_funds_active": 4,
+        "n_funds_active": 5,
         "n_months": 2,
     }
 
@@ -313,3 +315,97 @@ def test_get_estr_index_returns_weeks_oldest_first(con):
             "estr_index": 109.68,
         },
     ]
+
+
+def test_get_fund_profile_adds_metrics_and_peer_position(con):
+    profile = queries.get_fund_profile(con, "9994-0")
+    assert profile is not None
+    assert profile["default_class_number"] == 2
+    assert profile["metrics"] == {
+        "ret_1y": 0.03,
+        "vol_1y": 0.01,
+        "max_drawdown_1y": 0.005,
+        "cagr_3y": 0.05,
+        "vol_3y": 0.02,
+        "max_drawdown_3y": 0.02,
+        "sortino_3y": 1.9,
+        "cagr_5y": 0.04,
+        "vol_5y": 0.03,
+        "max_drawdown_5y": 0.06,
+        "sortino_5y": 1.2,
+        "srri_like_class": 3,
+        "sortino_status_3y": "ok",
+        "aum": 250000000.0,
+        "participants": 8400,
+    }
+    assert profile["peers"] == {
+        "n_peers": 2,
+        "peer_percentile": 1.0,
+        "peer_quartile": 1,
+        "star_rating": 5,
+    }
+
+
+def test_get_fund_profile_unranked_fund_has_metrics_but_no_peers(con):
+    profile = queries.get_fund_profile(con, "9995-0")
+    assert profile is not None
+    assert profile["peers"] is None
+    assert profile["metrics"] is not None
+    assert profile["metrics"]["cagr_3y"] == 0.03
+    assert profile["metrics"]["cagr_5y"] is None
+
+
+def test_get_fund_profile_outside_panorama_explains_why(con):
+    profile = queries.get_fund_profile(con, "9993-0")
+    assert profile is not None
+    assert profile["metrics"] is None
+    assert profile["peers"] is None
+    assert profile["status"] == "short_history"
+    assert profile["status_reason"] == "Short history"
+
+
+def test_get_fund_profile_unknown_returns_none(con):
+    assert queries.get_fund_profile(con, "9999-9") is None
+
+
+def test_list_fund_peers_returns_own_category_best_first(con):
+    peers = queries.list_fund_peers(con, "9990-0")
+    assert peers is not None
+    assert _ids(peers) == ["9994-0", "9990-0"]
+    assert peers[0] == {
+        "fund_id": "9994-0",
+        "display_name": "SELECCIÓN RENTA FIJA, FI",
+        "peer_percentile": 1.0,
+        "cagr_3y": 0.05,
+        "vol_3y": 0.02,
+        "max_drawdown_3y": 0.02,
+        "sortino_3y": 1.9,
+    }
+
+
+@pytest.mark.parametrize("fund_id", ["9995-0", "9993-0", "9991-0"])
+def test_list_fund_peers_unranked_fund_returns_empty_list(con, fund_id):
+    assert queries.list_fund_peers(con, fund_id) == []
+
+
+def test_list_fund_peers_unknown_returns_none(con):
+    assert queries.list_fund_peers(con, "9999-9") is None
+
+
+def test_list_source_files_keeps_only_months_of_the_fund(con):
+    files = queries.list_source_files(con, "9990-0")
+    assert files is not None
+    assert [f["source_key"] for f in files] == ["202608", "202607", "B.EU000A2QQF08.CI"]
+    assert files[0] == {
+        "source": "cnmv",
+        "source_key": "202608",
+        "period": "202608",
+        "file_name": "cnmv_202608.zip",
+        "url": "https://example.org/08",
+        "sha256": "aa08",
+        "downloaded_at": datetime(2026, 11, 14, 10, 0, tzinfo=UTC),
+    }
+
+
+def test_list_source_files_unknown_returns_none(con):
+    assert queries.list_source_files(con, "9999-9") is None

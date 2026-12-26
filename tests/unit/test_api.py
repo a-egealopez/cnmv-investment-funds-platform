@@ -40,7 +40,7 @@ def test_meta_returns_cutoff_and_headline_figures(client):
         "as_of_date": "2026-08-31",
         "total_aum_managed": 493000000000.0,
         "n_manager_groups_active": 80,
-        "n_funds_active": 4,
+        "n_funds_active": 5,
         "n_months": 2,
     }
 
@@ -59,7 +59,67 @@ def test_fund_returns_header_and_default_class(client):
         "is_active": True,
         "is_in_panorama": True,
         "default_class_number": 2,
+        "status": "in_panorama",
+        "status_reason": None,
+        "metrics": {
+            "ret_1y": 0.03,
+            "vol_1y": 0.01,
+            "max_drawdown_1y": 0.005,
+            "cagr_3y": 0.05,
+            "vol_3y": 0.02,
+            "max_drawdown_3y": 0.02,
+            "sortino_3y": 1.9,
+            "cagr_5y": 0.04,
+            "vol_5y": 0.03,
+            "max_drawdown_5y": 0.06,
+            "sortino_5y": 1.2,
+            "srri_like_class": 3,
+            "sortino_status_3y": "ok",
+            "aum": 250000000.0,
+            "participants": 8400,
+        },
+        "peers": {
+            "n_peers": 2,
+            "peer_percentile": 1.0,
+            "peer_quartile": 1,
+            "star_rating": 5,
+        },
     }
+
+
+def test_fund_outside_panorama_returns_reason_and_no_metrics(client):
+    response = client.get("/funds/9993-0")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "short_history"
+    assert body["metrics"] is None
+    assert body["peers"] is None
+
+
+def test_peers_returns_ranked_funds_of_the_category(client):
+    response = client.get("/funds/9990-0/peers")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["vocation"] == "Renta Fija Euro"
+    assert body["count"] == 2
+    assert [item["fund_id"] for item in body["items"]] == ["9994-0", "9990-0"]
+
+
+def test_peers_of_unranked_fund_returns_empty_list(client):
+    response = client.get("/funds/9995-0/peers")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["vocation"] == "Sin vocación"
+    assert body["items"] == []
+
+
+def test_sources_returns_files_of_the_fund(client):
+    response = client.get("/funds/9990-0/sources")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 3
+    assert [item["period"] for item in body["items"]] == ["202608", "202607", None]
+    assert body["items"][0]["sha256"] == "aa08"
 
 
 def test_fund_unknown_returns_404(client):
@@ -204,6 +264,8 @@ def test_class_nav_without_data_returns_empty_list(client):
     ("path", "detail"),
     [
         ("/funds/9999-9/classes", "Fund 9999-9 not found"),
+        ("/funds/9999-9/peers", "Fund 9999-9 not found"),
+        ("/funds/9999-9/sources", "Fund 9999-9 not found"),
         ("/funds/9990-0/classes/4", "Class 4 of fund 9990-0 not found"),
         ("/funds/9990-0/classes/4/nav", "Class 4 of fund 9990-0 not found"),
         ("/funds/9999-9/classes/1/nav", "Class 1 of fund 9999-9 not found"),
