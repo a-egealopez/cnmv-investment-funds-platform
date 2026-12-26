@@ -23,7 +23,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open Gold once at startup and close it at shutdown."""
     con = queries.connect(GOLD_EXPORT_DIR)
     try:
-        queries.get_meta(con)  # fail at startup if Gold is missing or incomplete
+        # Fail at startup if Gold is missing or incomplete.
+        queries.get_meta(con)
+        queries.get_build_status(con)
         app.state.con = con
         yield
     finally:
@@ -60,3 +62,13 @@ def health() -> dict[str, str]:
 )
 def meta(cursor: Cursor) -> queries.RunMeta:
     return queries.get_meta(cursor)
+
+
+@app.get(
+    "/pipeline",
+    response_model=schemas.BuildStatus,
+    tags=["meta"],
+    summary="Last build: date, data cut-off and data test results",
+)
+def pipeline(cursor: Cursor) -> queries.BuildStatus:
+    return queries.get_build_status(cursor)

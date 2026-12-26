@@ -18,6 +18,7 @@ TABLES = [
     "mart_fund_class_status",
     "fact_compartment_monthly",
     "meta_run",
+    "meta_test_results",
     "fact_market_fee_and_aum",
     "mart_fund_panorama",
     "fact_fund_quarterly_metrics",
@@ -159,6 +160,26 @@ def create_meta_run(con: duckdb.DuckDBPyConnection) -> None:
         """
         insert into meta_run values
             ('202608', DATE '2026-08-31', TIMESTAMPTZ '2026-12-15 16:00:00+01')
+        """
+    )
+
+
+def create_meta_test_results(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table meta_test_results (
+            built_at     TIMESTAMP WITH TIME ZONE,
+            tests_total  INTEGER,
+            tests_passed INTEGER,
+            tests_warned INTEGER
+        )
+        """
+    )
+    # Same built_at as meta_run: both belong to the same build.
+    con.execute(
+        """
+        insert into meta_test_results values
+            (TIMESTAMPTZ '2026-12-15 16:00:00+01', 297, 296, 1)
         """
     )
 
@@ -384,6 +405,7 @@ def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     create_mart_fund_class_status(con)
     create_fact_compartment_monthly(con)
     create_meta_run(con)
+    create_meta_test_results(con)
     create_fact_market_fee_and_aum(con)
     create_mart_fund_panorama(con)
     create_fact_fund_quarterly_metrics(con)

@@ -43,7 +43,7 @@ Platform that turns the CNMV's public filings on Spanish investment funds (IIC) 
   - **Dimensions**: `dim_compartment`, `dim_class`, `dim_date`, `dim_manager_group`
   - **Facts**: `fact_nav_daily`, `fact_class_nav_weekly`, `fact_fund_quarterly_metrics`, `fact_compartment_monthly`, `fact_holdings`, `fact_fund_period_financials`, `fact_manager_group_monthly`, `fact_market_fee_and_aum`, `fact_estr_weekly`, `fact_fund_anomalies`
   - **Marts**: `mart_fund_panorama` (one row per active compartment through its representative class: 3- and 5-year metrics, AUM, participants, concentration, latest flows and fees, flags, watchlist status) and `mart_fund_class_status` (why each class is or is not in the panorama)
-  - **Meta**: `meta_run` (cut-off of the run) and `meta_source_files` (registry of the source files behind Gold)
+  - **Meta**: `meta_run` (cut-off of the run), `meta_source_files` (registry of the source files behind Gold) and `meta_test_results` (tests passed in the last full `dbt build`)
 - `dbt build` is green on real data and on the CI fixture
 - Grains and column descriptions live in `dbt/models/**/*.yml` (in Spanish). CI generates the static docs with the lineage graph from the same commit, and CD publishes them to GitHub Pages. Locally: `cd dbt && dbt docs generate --static`
 - BI export: `python -m bi.export_gold` writes `data/exports/gold_bi/*.parquet` plus `_manifest.json`

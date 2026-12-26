@@ -210,6 +210,30 @@ def test_get_meta_fails_loudly_without_market_row_at_cutoff(tmp_path):
     connection.close()
 
 
+def test_get_build_status_returns_the_tests_of_this_build(con):
+    assert queries.get_build_status(con) == {
+        "as_of_period": "202608",
+        "built_at": datetime(2026, 12, 15, 15, 0, tzinfo=UTC),
+        "tests_total": 297,
+        "tests_passed": 296,
+        "tests_warned": 1,
+    }
+
+
+def test_get_build_status_ignores_the_tests_of_another_build(tmp_path):
+    build_fixture(tmp_path)
+    connection = queries.connect(tmp_path)
+    connection.execute(
+        "create or replace view meta_run as "
+        "select '202609' as as_of_period, current_timestamp as built_at"
+    )
+    status = queries.get_build_status(connection)
+    connection.close()
+    assert status["as_of_period"] == "202609"
+    assert status["tests_total"] is None
+    assert status["tests_passed"] is None
+
+
 def test_list_watchlist_returns_selected_funds_by_rank(con):
     assert queries.list_watchlist(con) == [
         {

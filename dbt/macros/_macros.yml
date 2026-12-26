@@ -1,0 +1,9 @@
+version: 2
+
+macros:
+  - name: save_test_results
+    description: >
+      Guarda en Gold la tabla meta_test_results (1 fila) con el resultado de los tests del último
+      `dbt build` completo. No es un modelo porque los resultados solo existen cuando dbt termina.
+      Columnas: built_at (la misma marca de tiempo que meta_run, para comprobar que son del mismo
+      build), tests_total, tests_passed y tests_warned. Los que fallan son la diferencia.

@@ -43,6 +43,33 @@ class Meta(BaseModel):
     )
 
 
+class BuildStatus(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    built_at: datetime = Field(
+        description="When the Gold layer was built.",
+        examples=["2026-12-15T15:00:00Z"],
+    )
+    tests_total: int | None = Field(
+        description=(
+            "dbt data tests run in that build; null if Gold was rebuilt without "
+            "running every test."
+        ),
+        examples=[297],
+    )
+    tests_passed: int | None = Field(
+        description="Tests that passed; null as in `tests_total`.", examples=[296]
+    )
+    tests_warned: int | None = Field(
+        description=(
+            "Tests that found something to review but do not stop the pipeline; null "
+            "as in `tests_total`."
+        ),
+        examples=[1],
+    )
+
+
 class FundMetrics(BaseModel):
     ret_1y: float = Field(
         description="Return over the last 52 weeks, as a fraction.",

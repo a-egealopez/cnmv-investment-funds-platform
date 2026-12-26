@@ -45,6 +45,20 @@ def test_meta_returns_cutoff_and_headline_figures(client):
     }
 
 
+def test_pipeline_returns_the_last_build(client):
+    response = client.get("/pipeline")
+    assert response.status_code == 200
+    body = response.json()
+    built_at = datetime.fromisoformat(body.pop("built_at"))
+    assert built_at == datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
+    assert body == {
+        "as_of_period": "202608",
+        "tests_total": 297,
+        "tests_passed": 296,
+        "tests_warned": 1,
+    }
+
+
 def test_fund_returns_header_and_default_class(client):
     response = client.get("/funds/9994-0")
     assert response.status_code == 200

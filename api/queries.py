@@ -665,6 +665,39 @@ class RunMeta(TypedDict):
     n_months: int
 
 
+class BuildStatus(TypedDict):
+    as_of_period: str
+    built_at: datetime
+    tests_total: int | None
+    tests_passed: int | None
+    tests_warned: int | None
+
+
+# Joined on built_at: tests of another build say nothing about this Gold.
+_GET_BUILD_STATUS_SQL = """
+select r.as_of_period, r.built_at, t.tests_total, t.tests_passed, t.tests_warned
+from meta_run r
+left join meta_test_results t using (built_at)
+"""
+
+
+def get_build_status(con: duckdb.DuckDBPyConnection) -> BuildStatus:
+    """Cut-off, build time and dbt test results of the Gold being served.
+
+    The test counts are None if Gold was rebuilt without running every test.
+    """
+    row = con.execute(_GET_BUILD_STATUS_SQL).fetchone()
+    if row is None:
+        raise RuntimeError("Gold is incomplete: meta_run is empty")
+    return BuildStatus(
+        as_of_period=row[0],
+        built_at=row[1],
+        tests_total=row[2],
+        tests_passed=row[3],
+        tests_warned=row[4],
+    )
+
+
 _GET_META_SQL = """
 with cutoff as (
     select as_of_period,
