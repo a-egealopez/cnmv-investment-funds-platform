@@ -168,18 +168,18 @@ file cache that the system can reclaim, so 184 MB of headroom. No request
 failed. The typical response took 0.63 s under that load and 40 to 70 ms for a
 single request.
 
-## The image contains code, not data
+## The image is built from code and a published export
 
 **Problem.** The API needs the Gold export, which is not in the repository and
 does not exist in CI, where the image is built.
 
 **Decision.** `docker/api/Dockerfile` installs only `requirements/api.txt` and
-copies `config.py` and `api/`. The export is mounted read-only at `/data`. The
-process runs as a non-root user.
+copies `config.py` and `api/`. The Gold export comes from a data release, and
+Compose mounts the local one on top of it. The process runs as a non-root user.
 
-**Why.** It follows the same convention as the other stages, and the image can
-be built and scanned without data. Shipping the export inside the image belongs
-to the deployment (#17).
+**Why.** It follows the same convention as the other stages, and the published
+image works on its own. The reasons and the steps to publish new data are in
+[deployment.md](deployment.md).
 
 ## The deployed version is set at build time
 
