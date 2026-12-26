@@ -122,6 +122,118 @@ class FundSearch(BaseModel):
     )
 
 
+class ShareClass(BaseModel):
+    class_number: int = Field(
+        description="Number of the share class within the fund.", examples=[1]
+    )
+    class_name: str = Field(
+        description="Class name as reported to the CNMV.", examples=["CLASE A"]
+    )
+    isin: str = Field(
+        description="ISIN; not always unique within a fund.", examples=["ES0999000010"]
+    )
+    class_currency_code: str = Field(
+        description="Currency of the NAV.", examples=["EUR"]
+    )
+    is_active: bool = Field(
+        description="Whether the class is active at the cut-off.", examples=[True]
+    )
+    is_representative: bool = Field(
+        description="Whether the fund is compared with its peers through this class.",
+        examples=[True],
+    )
+    status: str | None = Field(
+        description="`in_panorama`, or why the class has no comparable metrics.",
+        examples=["in_panorama"],
+    )
+    status_reason: str | None = Field(
+        description="Detail of the status, if any.", examples=[None]
+    )
+    total_expense_ratio_rate: float | None = Field(
+        description=(
+            "Expense ratio published by the CNMV for one quarter, not annualised, as "
+            "a fraction (0.0045 is 0.45 %)."
+        ),
+        examples=[0.0045],
+    )
+    total_expense_ratio_date: date | None = Field(
+        description="Last day of the quarter the expense ratio refers to.",
+        examples=["2026-06-30"],
+    )
+
+
+class ShareClassList(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    count: int = Field(description="Number of share classes.", examples=[3])
+    items: list[ShareClass] = Field(
+        description="Every class of the fund, active or not, by class number."
+    )
+
+
+class ShareClassDetail(ShareClass):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+
+
+class NavPoint(BaseModel):
+    week_end_date: date = Field(
+        description="Sunday that closes the week.", examples=["2026-08-30"]
+    )
+    nav: float = Field(
+        description="Last weekday NAV of the week, in the class currency.",
+        examples=[10.25],
+    )
+
+
+class ClassNav(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    class_number: int = Field(
+        description="Number of the share class within the fund.", examples=[1]
+    )
+    count: int = Field(description="Number of weeks with a NAV.", examples=[348])
+    items: list[NavPoint] = Field(
+        description="Weekly NAV, oldest first. Weeks without a NAV are left out."
+    )
+
+
+class EstrPoint(BaseModel):
+    week_end_date: date = Field(
+        description="Sunday that closes the week.", examples=["2026-08-30"]
+    )
+    estr_date: date = Field(
+        description="Day the index value refers to: the last one published by then.",
+        examples=["2026-08-28"],
+    )
+    estr_index: float = Field(
+        description="Compounded €STR index published by the ECB.", examples=[109.68]
+    )
+
+
+class EstrIndex(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    count: int = Field(description="Number of weeks.", examples=[349])
+    items: list[EstrPoint] = Field(description="Weekly index, oldest first.")
+
+
 class WatchlistItem(BaseModel):
     rnk: int = Field(description="Position in the watchlist; 1 is best.", examples=[1])
     fund_id: str = Field(

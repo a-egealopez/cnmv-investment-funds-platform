@@ -68,7 +68,9 @@ def test_fund_unknown_returns_404(client):
     assert response.json() == {"detail": "Fund 9999-9 not found"}
 
 
-@pytest.mark.parametrize("fund_id", ["abc", "9990", "09990-0", "9990-0%0A"])
+@pytest.mark.parametrize(
+    "fund_id", ["abc", "9990", "09990-0", "9990-0%0A", "9" * 50 + "-0"]
+)
 def test_fund_malformed_id_returns_422(client, fund_id):
     assert client.get(f"/funds/{fund_id}").status_code == 422
 
@@ -145,6 +147,90 @@ def test_watchlist_returns_selected_funds_by_rank(client):
                 "sortino_3y": 3.1,
             },
         ],
+    }
+
+
+def test_classes_returns_every_class_of_the_fund(client):
+    response = client.get("/funds/9990-0/classes")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["as_of_period"] == "202608"
+    assert body["fund_id"] == "9990-0"
+    assert body["count"] == 3
+    assert [item["class_number"] for item in body["items"]] == [1, 2, 3]
+
+
+def test_class_returns_the_requested_class(client):
+    response = client.get("/funds/9990-0/classes/2")
+    assert response.status_code == 200
+    assert response.json() == {
+        "as_of_period": "202608",
+        "fund_id": "9990-0",
+        "class_number": 2,
+        "class_name": "CLASE I",
+        "isin": "ES0999000020",
+        "class_currency_code": "USD",
+        "is_active": True,
+        "is_representative": False,
+        "status": "other_currency",
+        "status_reason": "Class currency is not EUR",
+        "total_expense_ratio_rate": None,
+        "total_expense_ratio_date": None,
+    }
+
+
+def test_class_nav_returns_weekly_series(client):
+    response = client.get("/funds/9990-0/classes/1/nav")
+    assert response.status_code == 200
+    assert response.json() == {
+        "as_of_period": "202608",
+        "fund_id": "9990-0",
+        "class_number": 1,
+        "count": 2,
+        "items": [
+            {"week_end_date": "2026-08-16", "nav": 10.0},
+            {"week_end_date": "2026-08-30", "nav": 10.25},
+        ],
+    }
+
+
+def test_class_nav_without_data_returns_empty_list(client):
+    response = client.get("/funds/9990-0/classes/3/nav")
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    ("path", "detail"),
+    [
+        ("/funds/9999-9/classes", "Fund 9999-9 not found"),
+        ("/funds/9990-0/classes/4", "Class 4 of fund 9990-0 not found"),
+        ("/funds/9990-0/classes/4/nav", "Class 4 of fund 9990-0 not found"),
+        ("/funds/9999-9/classes/1/nav", "Class 1 of fund 9999-9 not found"),
+    ],
+)
+def test_unknown_fund_or_class_returns_404(client, path, detail):
+    response = client.get(path)
+    assert response.status_code == 404
+    assert response.json() == {"detail": detail}
+
+
+@pytest.mark.parametrize("class_number", ["abc", "-1", "9" * 50])
+@pytest.mark.parametrize("suffix", ["", "/nav"])
+def test_class_malformed_number_returns_422(client, class_number, suffix):
+    response = client.get(f"/funds/9990-0/classes/{class_number}{suffix}")
+    assert response.status_code == 422
+
+
+def test_estr_returns_weekly_index(client):
+    response = client.get("/benchmark/estr")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 2
+    assert body["items"][-1] == {
+        "week_end_date": "2026-08-30",
+        "estr_date": "2026-08-28",
+        "estr_index": 109.68,
     }
 
 

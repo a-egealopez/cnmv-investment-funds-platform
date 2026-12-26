@@ -289,6 +289,10 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 |---|---|
 | `/funds?q=` | Funds matching a name, manager or ISIN; accents and case are ignored |
 | `/funds/{fund_id}` | Fund header and default share class, e.g. `/funds/4720-0` |
+| `/funds/{fund_id}/classes` | Share classes of the fund: ISIN, currency, status and expense ratio |
+| `/funds/{fund_id}/classes/{class_number}` | One share class |
+| `/funds/{fund_id}/classes/{class_number}/nav` | Weekly NAV history of one share class |
+| `/benchmark/estr` | Weekly compounded €STR index |
 | `/watchlist` | The two funds with the best 3-year Sortino in each category, ranked |
 | `/meta` | Data cut-off, build time and headline figures |
 | `/health` | Application status and version |
