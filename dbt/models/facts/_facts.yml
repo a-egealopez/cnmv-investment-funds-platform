@@ -279,9 +279,9 @@ models:
 
   - name: fact_estr_weekly
     description: >
-      Índice compuesto del €STR (serie .CI) en frecuencia semanal, rebasado a 100 en la primera
-      semana de la ventana de análisis. Grano: date_key (domingo de la semana). Es la misma serie que usa el Sortino
-      como mínimo aceptable, y sirve de referencia en el gráfico de crecimiento base 100.
+      Índice compuesto del €STR (serie .CI) en frecuencia semanal, sin rebasar, para todo el calendario
+      hasta la fecha de corte. Grano: date_key (domingo de la semana). Es la misma serie que usa el Sortino
+      como mínimo aceptable (a 3 y a 5 años), y sirve de referencia en el gráfico de crecimiento base 100.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -481,11 +481,11 @@ models:
 
   - name: fact_class_nav_weekly
     description: >
-      Serie semanal rebasada a 100 para gráficos de rendimiento. Grano: class_id x date_key (domingo de la semana).
-      Solo incluye clases elegibles: una serie rebasada compara rendimiento y solo tiene sentido
-      entre clases con métricas completas. La base 100 es el valor liquidativo de la primera semana
-      con dato de la serie de cada clase, no el inicio del calendario: una clase con historia corta
-      parte de 100 en su primera semana observada.
+      Serie semanal del valor liquidativo de todas las clases y toda su historia, para gráficos de rendimiento.
+      Grano: class_id x date_key (domingo de la semana). Toma el último valor de un día laborable de cada semana,
+      la misma regla que usan las métricas. No está rebasada: la base 100 la calcula quien la consume,
+      según el periodo elegido. Aparecer aquí no indica calidad; mart_fund_class_status dice qué clases
+      tienen métricas comparables.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -508,7 +508,13 @@ models:
                 to: ref('dim_date')
                 field: date_key
       - name: nav
-        description: "Valor liquidativo semanal."
+        description: "Último valor liquidativo de un día laborable de la semana, en la divisa de la clase."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
 
   - name: fact_fund_anomalies
     description: >

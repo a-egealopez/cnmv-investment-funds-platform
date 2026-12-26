@@ -137,6 +137,8 @@ select
     d.compartment_id,
     cl.class_id,
     m.ret_1y,
+    m.vol_1y,
+    m.max_drawdown_1y,
     m.cagr_3y,
     m.vol as vol_3y,
     m.srri_like_class,

@@ -56,6 +56,9 @@ weekly_stats as (
         max(w.gap_days)                                      as max_gap_days,
 
         stddev_samp(w.ret_w) * sqrt(52)                     as vol,
+        stddev_samp(w.ret_w) filter (
+            where w.week_end_date > s.last_week - interval '52 weeks'
+        ) * sqrt(52)                                        as vol_1y,
         avg(w.ret_w - w.mar_w) * 52                         as mean_excess,
         -- Downside deviation over the weeks that have an excess return. The filter
         -- matters: DuckDB's least() ignores NULLs (least(NULL, 0) = 0), so without it
@@ -94,7 +97,8 @@ daily_nav as (
     select
         cl.class_key,
         d.date_day as value_date,
-        f.nav
+        f.nav,
+        d.date_day >= b.as_of_date - interval '52 weeks' as is_last_year
     from
         {{ ref('fact_nav_daily') }} as f
     inner join {{ ref('dim_date') }} as d
@@ -111,19 +115,25 @@ daily_nav as (
 with_drawdown as (
     select
         class_key,
-        max(1 - nav / running_peak) as max_drawdown
+        max(1 - nav / running_peak) as max_drawdown,
+        max(case when is_last_year then 1 - nav / running_peak_1y end)
+            as max_drawdown_1y
     from
         (
             select
                 class_key,
                 nav,
-                max(nav) over (
-                    partition by class_key
-                    order by value_date
-                    rows between unbounded preceding and current row
-                ) as running_peak
+                is_last_year,
+                max(nav) over so_far as running_peak,
+                max(case when is_last_year then nav end) over so_far
+                    as running_peak_1y
             from
                 daily_nav
+            window so_far as (
+                partition by class_key
+                order by value_date
+                rows between unbounded preceding and current row
+            )
         )
     group by
         class_key
@@ -133,6 +143,7 @@ derived_metrics as (
     select
         s.*,
         d.max_drawdown,
+        d.max_drawdown_1y,
         b.n_weeks_expected,
         b.window_start,
         b.as_of_date,
@@ -207,11 +218,13 @@ select
     q.ret_1y,
     q.cagr_window,
     q.vol,
+    q.vol_1y,
     q.mean_excess,
     q.downside_dev,
     q.mean_excess / nullif(q.downside_dev, 0) as sortino,
     q.sortino_status,
     q.max_drawdown,
+    q.max_drawdown_1y,
     q.srri_like_class,
     case
         when q.class_status_reason = 'short_history' then 'short_history'

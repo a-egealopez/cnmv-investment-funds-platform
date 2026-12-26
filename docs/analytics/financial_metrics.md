@@ -1,6 +1,6 @@
 # Financial Metrics
 
-Last updated: 2026-11-15
+Last updated: 2026-12-26
 
 This document defines every metric the platform computes, how each one is calculated and what it assumes. It follows the order in which an analyst would read a fund: return, risk, risk-adjusted return and peer ranking, then portfolio, flows and fees, and finally data quality and anomalies. The last sections cover how the metrics were validated, conventions for anyone querying the data, and references.
 
@@ -14,6 +14,8 @@ There are two horizons, both ending at the cut-off date of the run:
 
 - **3 years (36 months)**, used for the peer ranking and the watchlist.
 - **5 years (60 months)**, reported as context. It includes the 2022 rate shock and does not change the selection.
+
+The 1-year return, volatility and maximum drawdown cover the last 52 weeks of the 3-year window. They are shown as context and do not change the selection.
 
 Both horizons use the same formulas and the same quality screen; only the start of the window changes. A class without enough clean history for a horizon gets the status `short_history` for that horizon, and the panorama leaves its values empty instead of showing a shorter period as if it were complete.
 
@@ -31,11 +33,11 @@ The metrics are computed per share class, since each class has its own NAV, and 
 
 | Metric | Formula | Notes |
 |--------|---------|-------|
-| Volatility | `stddev_samp(ret_w) * sqrt(52)` | Annualized; `vol_3y`, `vol_5y` |
-| Maximum drawdown | `max(1 - NAV / running_max(NAV))` | On the daily weekday series, because a weekly series would miss intra-week lows; `max_drawdown_3y`, `max_drawdown_5y` |
+| Volatility | `stddev_samp(ret_w) * sqrt(52)` | Annualized; `vol_1y`, `vol_3y`, `vol_5y` |
+| Maximum drawdown | `max(1 - NAV / running_max(NAV))` | On the daily weekday series, because a weekly series would miss intra-week lows; `max_drawdown_1y`, `max_drawdown_3y`, `max_drawdown_5y` |
 | SRRI-like class | Volatility bands below | Labelled "SRRI-like (3-year, weekly)". The official SRRI uses 5 years and further rules |
 
-Since the 5-year window contains the 3-year one, the 5-year drawdown can never be lower; a dbt test checks it for every class.
+Each window contains the shorter ones, so a longer window can never have a lower drawdown; dbt tests check it for every class.
 
 | SRRI-like class | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |-------|---|---|---|---|---|---|---|
