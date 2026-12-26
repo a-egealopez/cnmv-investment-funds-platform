@@ -147,6 +147,12 @@ models:
         description: "CAGR de la ventana: precio final sobre el inicial, anualizado por días transcurridos."
       - name: vol
         description: "Volatilidad anualizada: desviación muestral semanal de retornos por raíz de 52."
+      - name: vol_1y
+        description: "La misma volatilidad sobre las últimas 52 semanas."
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
       - name: mean_excess
         description: "Exceso medio anualizado sobre el mínimo aceptable del €STR."
       - name: downside_dev
@@ -163,6 +169,13 @@ models:
                   where: "sortino_status is not null"
       - name: max_drawdown
         description: "Mayor caída respecto al pico acumulado en la serie diaria laborable (el pico se reinicia al inicio de la ventana)."
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: max_drawdown_1y
+        description: "La misma caída sobre las últimas 52 semanas; el pico se reinicia hace 52 semanas."
         tests:
           - dbt_utils.accepted_range:
               arguments:
@@ -437,8 +450,8 @@ models:
   - name: int_weekly_nav_returns_5y
     description: >
       Serie semanal por clase dentro de la ventana larga de 5 años (window_months_long).
-      Mismas reglas que int_weekly_nav_returns (macro weekly_nav_returns); el €STR semanal
-      se construye en línea para esta ventana, de modo que fact_estr_weekly conserva la de 36 meses.
+      Mismas reglas que int_weekly_nav_returns (macro weekly_nav_returns), con el mismo
+      €STR semanal (fact_estr_weekly).
       Grano: class_key x week_end_date.
     tests:
       - dbt_utils.unique_combination_of_columns:

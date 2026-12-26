@@ -1,27 +1,19 @@
--- Weekly NAV series for eligible classes (comparable, complete metrics).
--- Grain: class_id x week_end_date. Rebasing to 100 is done in BI/DAX to
--- respect the selected period; this model provides the weekly NAV only.
-with eligible as (
-    select
-        cl.class_id,
-        w.week_end_date,
-        w.nav
-    from
-        {{ ref('int_weekly_nav_returns') }} as w
-    inner join {{ ref('int_class_metrics') }} as m
-        on m.class_key = w.class_key
-    inner join {{ ref('dim_class') }} as cl
-        on cl.class_key = w.class_key
-    where
-        m.class_status = 'eligible'
-        and w.nav is not null
-)
-
+-- Weekly NAV series of every class over its whole history: the last weekday NAV
+-- of each week, the same rule the metrics use. Grain: class_id x week_end_date.
+-- It is raw history, not a sign of quality: mart_fund_class_status says which
+-- classes have comparable metrics.
 select
-    e.class_id,
-    d.date_key,
-    e.nav
+    f.class_id,
+    w.date_key,
+    arg_max(f.nav, f.date_key) as nav
 from
-    eligible as e
+    {{ ref('fact_nav_daily') }} as f
 inner join {{ ref('dim_date') }} as d
-    on d.date_day = e.week_end_date
+    on d.date_key = f.date_key
+inner join {{ ref('dim_date') }} as w
+    on w.date_day = d.week_end_date
+where
+    f.nav > 0
+    and not d.is_weekend
+group by
+    f.class_id, w.date_key

@@ -50,6 +50,12 @@ models:
                 field: class_id
       - name: ret_1y
         description: "Retorno de las últimas 52 semanas."
+      - name: vol_1y
+        description: "Volatilidad anualizada sobre los retornos semanales de las últimas 52 semanas."
+        tests: [not_null]
+      - name: max_drawdown_1y
+        description: "Máximo drawdown de las últimas 52 semanas, en la serie diaria laborable; nunca supera al de 3 años."
+        tests: [not_null]
       - name: cagr_3y
         description: "CAGR a 3 años (ventana de 36 meses)."
       - name: vol_3y

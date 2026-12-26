@@ -66,18 +66,13 @@ weekly_returns as (
         weekly_lagged as w
 ),
 
--- Risk-free reference: weekly change of the compounded €STR index. The base
--- horizon reads the Gold fact; the long one builds the same series inline.
+-- Risk-free reference: weekly change of the compounded €STR index.
 benchmark_weekly as (
     select
         d.date_day as week_end_date,
         e.estr_index / lag(e.estr_index) over (order by d.date_day) - 1 as mar_w
     from
-        {% if horizon == 'base' -%}
         {{ ref('fact_estr_weekly') }} as e
-        {%- else -%}
-        ({{ estr_weekly(horizon) }}) as e
-        {%- endif %}
     inner join {{ ref('dim_date') }} as d
         on d.date_key = e.date_key
 )
