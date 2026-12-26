@@ -1,0 +1,3 @@
+# Streamlit Community Cloud looks for this file next to the app. The one in the root
+# would install Spark and dbt. The versions stay in requirements/, as for every stage.
+-r ../requirements/app.txt

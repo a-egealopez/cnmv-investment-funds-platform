@@ -209,7 +209,7 @@ Every push and pull request runs the full CI pipeline in GitHub Actions. When it
 | Data tests | dbt build | Builds and tests every model on a small fixture dataset |
 | Container build | Docker Buildx | Builds the pipeline, API and Airflow images, and loads the DAG in the Airflow one to check its tasks |
 | Image scanning | Trivy | Reports critical and high vulnerabilities in every image; base images are patched at build time |
-| Continuous delivery | GHCR | Publishes each image tagged with its commit SHA and `latest` |
+| Continuous delivery | GHCR, Render | Publishes each image tagged with its commit SHA and `latest`, deploys the API and waits until the new version answers |
 | Dependency updates | Dependabot | Monthly grouped update PRs for Actions, Python packages and base images |
 
 Workflows run with a read-only token by default, and only the publish job can write packages. Tool versions are pinned so runs are reproducible.
@@ -235,6 +235,7 @@ Workflows run with a read-only token by default, and only the publish job can wr
 | Technical | [architecture.md](docs/technical/architecture.md) | Stack, data layers, pipeline and design decisions |
 | | [parsing_decisions.md](docs/technical/parsing_decisions.md) | How each CNMV XML file is turned into a Silver table, and why |
 | | [api.md](docs/technical/api.md) | How the read-only API and its query layer over Gold work, and why |
+| | [deployment.md](docs/technical/deployment.md) | How the API and the web app are deployed, and how to publish new data |
 | dbt | [dbt docs](https://a-egealopez.github.io/cnmv-investment-funds-platform/) | Every model and column, tests and the interactive lineage graph (descriptions in Spanish) |
 | Notebooks | [exploration/](notebooks/exploration/) | Profiling of the raw sources that set the cleaning rules and thresholds |
 
@@ -300,6 +301,12 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 | `/meta` | Data cut-off, build time and headline figures |
 | `/pipeline` | Last build: date, data cut-off and data test results |
 | `/health` | Application status and version |
+
+The published image includes the data of the latest data release, so the API can also be tried without running the pipeline:
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/a-egealopez/cnmv-investment-funds-platform/cnmv-api
+```
 
 It is not part of the pipeline, so a plain `docker compose up` does not start it. To work on the code without Docker, run `uvicorn api.main:app --reload` in the Python environment from [Development](#development).
 

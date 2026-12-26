@@ -228,6 +228,19 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
+      # The code may need a table that the published data does not have yet. The API
+      # checks its data at startup, so this fails here and not after deploying.
+      - name: API starts with the published data
+        if: matrix.service == 'api'
+        run: |
+          docker run -d --name api --memory 512m -e PORT=10000 -p 10000:10000 cnmv-api:ci
+          for _ in $(seq 30); do
+            curl -fsS http://127.0.0.1:10000/pipeline && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
       # Report only: OS packages are patched at build time; Spark findings come from jars bundled in PySpark
       - name: Trivy scan
         uses: aquasecurity/trivy-action@v0.36.0
