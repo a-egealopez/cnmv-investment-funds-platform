@@ -63,15 +63,15 @@ def search(
 @router.get(
     "/{fund_id}",
     response_model=schemas.Fund,
-    summary="Fund header and default share class",
+    summary="Fund profile: header, metrics and peer position",
     responses={404: {"description": "Fund not found"}},
 )
 def fund(fund_id: FundId, cursor: Cursor) -> dict[str, object]:
-    header = queries.get_fund(cursor, fund_id)
-    if header is None:
+    profile = queries.get_fund_profile(cursor, fund_id)
+    if profile is None:
         raise HTTPException(status_code=404, detail=f"Fund {fund_id} not found")
     as_of_period = queries.get_meta(cursor)["as_of_period"]
-    return {"as_of_period": as_of_period, **header}
+    return {"as_of_period": as_of_period, **profile}
 
 
 @router.get(
@@ -126,6 +126,46 @@ def class_nav(
         "as_of_period": as_of_period,
         "fund_id": fund_id,
         "class_number": class_number,
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get(
+    "/{fund_id}/peers",
+    response_model=schemas.FundPeers,
+    summary="Ranked funds of the same category",
+    responses={404: {"description": "Fund not found"}},
+)
+def peers(fund_id: FundId, cursor: Cursor) -> dict[str, object]:
+    header = queries.get_fund(cursor, fund_id)
+    items = queries.list_fund_peers(cursor, fund_id)
+    if header is None or items is None:
+        raise HTTPException(status_code=404, detail=f"Fund {fund_id} not found")
+    as_of_period = queries.get_meta(cursor)["as_of_period"]
+    return {
+        "as_of_period": as_of_period,
+        "fund_id": fund_id,
+        "vocation": header["vocation"],
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get(
+    "/{fund_id}/sources",
+    response_model=schemas.FundSources,
+    summary="Official files behind the fund's data",
+    responses={404: {"description": "Fund not found"}},
+)
+def sources(fund_id: FundId, cursor: Cursor) -> dict[str, object]:
+    items = queries.list_source_files(cursor, fund_id)
+    if items is None:
+        raise HTTPException(status_code=404, detail=f"Fund {fund_id} not found")
+    as_of_period = queries.get_meta(cursor)["as_of_period"]
+    return {
+        "as_of_period": as_of_period,
+        "fund_id": fund_id,
         "count": len(items),
         "items": items,
     }

@@ -24,6 +24,8 @@ TABLES = [
     "dim_date",
     "fact_class_nav_weekly",
     "fact_estr_weekly",
+    "fact_nav_daily",
+    "meta_source_files",
 ]
 
 
@@ -49,6 +51,7 @@ def create_dim_compartment(con: duckdb.DuckDBPyConnection) -> None:
             (2, 9991, 0, 'EXAMPLE CLOSED, FI', 'ALFA ASESORES, SGIIC, S.A.', 'ALFA', 'BANCO FICTICIO, S.A.', 'Global'),
             (3, 9992, 1, 'EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B', 'ALFA ASESORES, SGIIC, S.A.', 'ALFA', 'BANCO FICTICIO, S.A.', 'Renta Variable Internacional'),
             (4, 9993, 0, 'EXAMPLE RECENT, FI', 'SUR CAPITAL, SGIIC, S.A.', 'SUR CAPITAL', 'BANCO FICTICIO, S.A.', 'Sin vocación'),
+            (6, 9995, 0, 'UNRANKED, FI', 'SUR CAPITAL, SGIIC, S.A.', 'SUR CAPITAL', 'BANCO FICTICIO, S.A.', 'Sin vocación'),
             (5, 9994, 0, 'SELECCIÓN RENTA FIJA, FI', 'NORTE GESTIÓN, SGIIC, S.A.', 'GRUPO FICTICIO', 'BANCO FICTICIO, S.A.', 'Renta Fija Euro')
         """
     )
@@ -80,7 +83,8 @@ def create_dim_class(con: duckdb.DuckDBPyConnection) -> None:
             (401, 4, 1, 'CLASE A', 'ES0999300010', 'EUR'),
             (402, 4, 2, 'CLASE B', 'ES0999300020', 'EUR'),
             (501, 5, 1, 'CLASE A', 'ES0999400010', 'EUR'),
-            (502, 5, 2, 'CLASE B', 'ES0999400020', 'EUR')
+            (502, 5, 2, 'CLASE B', 'ES0999400020', 'EUR'),
+            (600, 6, 0, 'CLASE 0', 'ES0999500000', 'EUR')
         """
     )
 
@@ -110,7 +114,8 @@ def create_mart_fund_class_status(con: duckdb.DuckDBPyConnection) -> None:
             (401, false, false, false, 'no_recent_nav', 'No recent NAV'),
             (402, true, false, false, 'short_history', 'Short history'),
             (501, true, false, false, 'not_representative', 'Another class'),
-            (502, true, true, true, 'in_panorama', NULL)
+            (502, true, true, true, 'in_panorama', NULL),
+            (600, true, true, true, 'in_panorama', NULL)
         """
     )
 
@@ -184,23 +189,49 @@ def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         create table mart_fund_panorama (
-            compartment_id   BIGINT,
-            watchlist_status VARCHAR,
-            rnk              BIGINT,
-            cagr_3y          DOUBLE,
-            max_drawdown_3y  DOUBLE,
-            sortino_3y       DOUBLE
+            compartment_id    BIGINT,
+            watchlist_status  VARCHAR,
+            rnk               BIGINT,
+            ret_1y            DOUBLE,
+            vol_1y            DOUBLE,
+            max_drawdown_1y   DOUBLE,
+            cagr_3y           DOUBLE,
+            vol_3y            DOUBLE,
+            max_drawdown_3y   DOUBLE,
+            sortino_3y        DOUBLE,
+            cagr_5y           DOUBLE,
+            vol_5y            DOUBLE,
+            max_drawdown_5y   DOUBLE,
+            sortino_5y        DOUBLE,
+            srri_like_class   INTEGER,
+            sortino_status_3y VARCHAR,
+            aum               DOUBLE,
+            participants      BIGINT,
+            n_peers           BIGINT,
+            peer_percentile   DOUBLE,
+            peer_quartile     INTEGER,
+            star_rating       INTEGER
         )
         """
     )
     # Rank 1 has the lower Sortino on purpose: the watchlist must follow rnk,
     # which compares each fund with its own category, not the raw Sortino.
+    # Compartment 6 is compared but not ranked, and has no 5-year metrics.
     con.execute(
         """
         insert into mart_fund_panorama values
-            (1, 'not_selected', NULL, 0.01, 0.03, 0.4),
-            (3, 'selected', 2, 0.12, 0.08, 3.1),
-            (5, 'selected', 1, 0.05, 0.02, 1.9)
+            (1, 'not_selected', NULL,
+             0.02, 0.02, 0.01, 0.01, 0.03, 0.03, 0.4, 0.01, 0.04, 0.07, 0.2,
+             3, 'ok', 120000000, 900, 2, 100, 4, 1),
+            (3, 'selected', 2,
+             0.15, 0.10, 0.05, 0.12, 0.11, 0.08, 3.1, 0.10, 0.12, 0.20, 1.5,
+             5, 'ok', 80000000, 400, 1, 1, 1, 5),
+            (5, 'selected', 1,
+             0.03, 0.01, 0.005, 0.05, 0.02, 0.02, 1.9, 0.04, 0.03, 0.06, 1.2,
+             3, 'ok', 250000000, 8400, 2, 1, 1, 5),
+            (6, 'not_selected', NULL,
+             0.02, 0.01, 0.005, 0.03, 0.01, 0.01, 0.9, NULL, NULL, NULL, NULL,
+             2, 'ok', 50000000, 200, NULL, NULL, NULL, NULL)
         """
     )
 
@@ -287,6 +318,53 @@ def create_fact_estr_weekly(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
+def create_fact_nav_daily(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table fact_nav_daily (
+            class_id BIGINT,
+            date_key INTEGER
+        )
+        """
+    )
+    # Fund 9990-0 reports in July (class 103) and August; no fund does in June.
+    con.execute(
+        """
+        insert into fact_nav_daily values
+            (103, 20260731),
+            (101, 20260828),
+            (101, 20260831),
+            (502, 20260831)
+        """
+    )
+
+
+def create_meta_source_files(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table meta_source_files (
+            source        VARCHAR,
+            source_key    VARCHAR,
+            period        VARCHAR,
+            url           VARCHAR,
+            file_name     VARCHAR,
+            sha256        VARCHAR,
+            downloaded_at TIMESTAMP WITH TIME ZONE
+        )
+        """
+    )
+    con.execute(
+        """
+        insert into meta_source_files values
+            ('cnmv', '202606', '202606', 'https://example.org/06', 'cnmv_202606.zip', 'aa06', TIMESTAMPTZ '2026-11-14 10:00:00+00'),
+            ('cnmv', '202607', '202607', 'https://example.org/07', 'cnmv_202607.zip', 'aa07', TIMESTAMPTZ '2026-11-14 10:00:00+00'),
+            ('cnmv', '202608', '202608', 'https://example.org/08', 'cnmv_202608.zip', 'aa08', TIMESTAMPTZ '2026-11-14 10:00:00+00'),
+            ('ecb', 'B.EU000A2QQF08.CI', NULL, 'https://example.org/ci', 'estr_ci.csv', 'bbci', TIMESTAMPTZ '2026-12-15 10:00:00+00'),
+            ('ecb', 'B.EU000A2QQF16.CR', NULL, 'https://example.org/cr', 'estr_cr.csv', 'bbcr', TIMESTAMPTZ '2026-12-15 10:00:00+00')
+        """
+    )
+
+
 def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     output = output.resolve()
     if output == REAL_GOLD.resolve():
@@ -308,6 +386,8 @@ def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     create_dim_date(con)
     create_fact_class_nav_weekly(con)
     create_fact_estr_weekly(con)
+    create_fact_nav_daily(con)
+    create_meta_source_files(con)
     for table in TABLES:
         path = output / f"{table}.parquet"
         con.execute(f"copy {table} to '{path}' (format parquet)")

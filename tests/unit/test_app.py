@@ -56,7 +56,7 @@ def test_home_shows_header_figures_examples_and_watchlist(app):
     app.run()
     assert not app.exception
     assert app.caption[0].value == "Data as of 31 August 2026 · v2.0.0"
-    assert [metric.value for metric in app.metric] == ["€493bn", "4", "80", "2"]
+    assert [metric.value for metric in app.metric] == ["€493bn", "5", "80", "2"]
     assert len(app.page_link) == 3
     watchlist = app.dataframe[0].value
     assert list(watchlist["rank"]) == [1, 2]

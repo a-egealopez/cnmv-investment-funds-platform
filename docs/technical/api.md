@@ -141,8 +141,13 @@ container's peak memory counter, after 3,000 requests, 40 at a time:
 | Headroom | 248 MB | 309 MB |
 
 No request failed in either case, and the typical response time under that load
-went from 0.43 s to 0.48 s. The figures cover the current endpoints and have to
-be measured again when heavier queries are added.
+went from 0.43 s to 0.48 s.
+
+**Measured again** with the fund profile endpoints (26 December 2026, 3,000
+requests over random funds, 40 at a time): peak 328 MB, of which about 110 MB is
+file cache that the system can reclaim, so 184 MB of headroom. No request
+failed. The typical response took 0.63 s under that load and 40 to 70 ms for a
+single request.
 
 ## The image contains code, not data
 
@@ -219,6 +224,47 @@ endpoint does not repeat the class list.
 **Why.** The URL shows what belongs to the class and what to the fund. The list
 includes inactive classes, with their status, so the client decides which ones
 to offer.
+
+## Fund metrics may be missing, and the response says why
+
+**Problem.** About half of the funds have no comparable metrics: closed, too
+recent, or without reliable prices. Others have metrics but no rank, because
+their category (guaranteed, passive or uncategorised funds) is not ranked.
+
+**Decision.** `/funds/{id}` always returns 200 for a known fund. `metrics` is
+null outside the panorama, and `status` with `status_reason` explain it for the
+default class. `peers` is null when dbt gives the fund no percentile. The 5-year
+values are null without five years of clean history.
+
+**Why.** A null is not a zero, and a missing fund is not a fund without metrics.
+Grouping the values in objects makes each case one check for the client.
+
+## Peers are returned with their values
+
+**Problem.** The page compares a fund with its category on four metrics, but Gold
+only has a percentile for the Sortino.
+
+**Decision.** `/funds/{id}/peers` returns the 3-year values of every ranked fund
+in the category, the fund itself included, best percentile first. It returns an
+empty list for a fund that is not ranked.
+
+**Why.** The client can draw the whole distribution, and the API does not compute
+new percentiles, which would be business logic outside dbt. The largest category
+has 279 funds, so the response needs no pagination.
+
+## Sources list the months a fund reports
+
+**Problem.** Each CNMV file covers every fund for one month, so there is no file
+per fund.
+
+**Decision.** `/funds/{id}/sources` returns the CNMV files of the months in which
+the fund has a daily NAV, latest first, and the €STR file used by the Sortino
+ratio, each with its address, SHA-256 and download time.
+
+**Why.** A fund created in 2024 does not cite files from 2020, and anyone can
+download the same file and compare its hash. The months come from
+`fact_nav_daily`: the weekly table is keyed by the Sunday that closes the week,
+which can fall in the next month.
 
 ## The API returns series as published, not rebased
 
