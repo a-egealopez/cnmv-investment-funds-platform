@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query
@@ -147,6 +148,38 @@ def peers(fund_id: FundId, cursor: Cursor) -> dict[str, object]:
         "as_of_period": as_of_period,
         "fund_id": fund_id,
         "vocation": header["vocation"],
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get(
+    "/{fund_id}/peers/growth",
+    response_model=schemas.PeerGrowth,
+    summary="Median growth of the fund's category since a given week",
+    responses={404: {"description": "Fund not found"}},
+)
+def peer_growth(
+    fund_id: FundId,
+    cursor: Cursor,
+    since: Annotated[
+        date,
+        Query(
+            description="Base week, by the Sunday that closes it, as in `/nav`.",
+            examples=["2021-09-05"],
+        ),
+    ],
+) -> dict[str, object]:
+    header = queries.get_fund(cursor, fund_id)
+    items = queries.get_peer_growth(cursor, fund_id, since)
+    if header is None or items is None:
+        raise HTTPException(status_code=404, detail=f"Fund {fund_id} not found")
+    as_of_period = queries.get_meta(cursor)["as_of_period"]
+    return {
+        "as_of_period": as_of_period,
+        "fund_id": fund_id,
+        "vocation": header["vocation"],
+        "since": since,
         "count": len(items),
         "items": items,
     }

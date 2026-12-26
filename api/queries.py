@@ -377,6 +377,61 @@ def list_fund_peers(
     ]
 
 
+class PeerGrowthPoint(TypedDict):
+    week_end_date: date
+    median_index: float
+    n_funds: int
+
+
+# Median of the growth of each fund, not the chained median of the weekly returns:
+# the chained one drifts away from what the middle fund returned.
+_GET_PEER_GROWTH_SQL = """
+with ranked as (
+    select p.class_id, p.compartment_id, d.vocation
+    from mart_fund_panorama p
+    join dim_compartment d using (compartment_id)
+    where p.peer_percentile is not null
+),
+base as (
+    select r.class_id, cast(f.nav as double) as base_nav
+    from ranked r
+    join ranked self on self.vocation = r.vocation
+    join fact_class_nav_weekly f on f.class_id = r.class_id
+    join dim_date d using (date_key)
+    where self.compartment_id = $compartment_id and d.date_day = $since
+)
+select d.date_day as week_end_date,
+       100 * median(cast(f.nav as double) / b.base_nav) as median_index,
+       count(*) as n_funds
+from fact_class_nav_weekly f
+join base b using (class_id)
+join dim_date d using (date_key)
+where d.date_day >= $since
+group by d.date_day
+order by d.date_day
+"""
+
+
+def get_peer_growth(
+    con: duckdb.DuckDBPyConnection, fund_id: str, since: date
+) -> list[PeerGrowthPoint] | None:
+    """Median growth of the fund's ranked peers, itself included, on a base of 100.
+
+    Only the peers with a NAV in the week that closes on since take part. Empty if
+    there are none or the fund is not ranked; None if the fund is unknown.
+    """
+    compartment_id = resolve_fund_id(con, fund_id)
+    if compartment_id is None:
+        return None
+    rows = con.execute(
+        _GET_PEER_GROWTH_SQL, {"compartment_id": compartment_id, "since": since}
+    ).fetchall()
+    return [
+        PeerGrowthPoint(week_end_date=row[0], median_index=row[1], n_funds=row[2])
+        for row in rows
+    ]
+
+
 class SourceFile(TypedDict):
     source: str
     source_key: str

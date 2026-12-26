@@ -293,6 +293,7 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 | `/funds/{fund_id}/classes/{class_number}` | One share class |
 | `/funds/{fund_id}/classes/{class_number}/nav` | Weekly NAV history of one share class |
 | `/funds/{fund_id}/peers` | Ranked funds of the same category with their 3-year metrics |
+| `/funds/{fund_id}/peers/growth?since=` | Weekly median growth of the category since a given week, on a base of 100 |
 | `/funds/{fund_id}/sources` | Official files behind the fund, with their SHA-256 |
 | `/benchmark/estr` | Weekly compounded €STR index |
 | `/watchlist` | The two funds with the best 3-year Sortino in each category, ranked |
