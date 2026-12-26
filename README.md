@@ -289,6 +289,7 @@ Interactive documentation is then available at <http://localhost:8000/docs>.
 |---|---|
 | `/funds?q=` | Funds matching a name, manager or ISIN; accents and case are ignored |
 | `/funds/{fund_id}` | Fund header and default share class, e.g. `/funds/4720-0` |
+| `/watchlist` | The two funds with the best 3-year Sortino in each category, ranked |
 | `/meta` | Data cut-off, build time and headline figures |
 | `/health` | Application status and version |
 

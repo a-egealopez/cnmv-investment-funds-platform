@@ -119,3 +119,39 @@ class FundSearch(BaseModel):
     items: list[FundSearchItem] = Field(
         description="Matching funds: active first, then by assets under management."
     )
+
+
+class WatchlistItem(BaseModel):
+    rnk: int = Field(description="Position in the watchlist; 1 is best.", examples=[1])
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    display_name: str = Field(
+        description="Fund name, with the compartment name if it has several.",
+        examples=["EXAMPLE FIXED INCOME, FI"],
+    )
+    vocation: str = Field(
+        description="CNMV investment category, in Spanish.",
+        examples=["Renta Fija Euro"],
+    )
+    sortino_3y: float = Field(
+        description=(
+            "3-year Sortino ratio: return above the risk-free rate per unit of "
+            "downside risk."
+        ),
+        examples=[1.9],
+    )
+
+
+class Watchlist(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    count: int = Field(description="Number of funds selected.", examples=[20])
+    items: list[WatchlistItem] = Field(
+        description=(
+            "Selected funds, best rank first. The rank compares each fund with its "
+            "own category, so Sortino values are not in order."
+        )
+    )

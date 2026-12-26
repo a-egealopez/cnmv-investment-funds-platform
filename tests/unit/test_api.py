@@ -115,6 +115,31 @@ def test_search_invalid_parameters_return_422(client, params):
     assert client.get("/funds", params=params).status_code == 422
 
 
+def test_watchlist_returns_selected_funds_by_rank(client):
+    response = client.get("/watchlist")
+    assert response.status_code == 200
+    assert response.json() == {
+        "as_of_period": "202608",
+        "count": 2,
+        "items": [
+            {
+                "rnk": 1,
+                "fund_id": "9994-0",
+                "display_name": "SELECCIÓN RENTA FIJA, FI",
+                "vocation": "Renta Fija Euro",
+                "sortino_3y": 1.9,
+            },
+            {
+                "rnk": 2,
+                "fund_id": "9992-1",
+                "display_name": "EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B",
+                "vocation": "Renta Variable Internacional",
+                "sortino_3y": 3.1,
+            },
+        ],
+    }
+
+
 def test_startup_fails_without_gold(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "GOLD_EXPORT_DIR", tmp_path)
     with pytest.raises(duckdb.CatalogException), TestClient(main.app):

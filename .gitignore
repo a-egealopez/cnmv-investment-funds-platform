@@ -22,3 +22,5 @@ docs/dbt_docs/
 .coverage
 /plan_finde_*
 /ROADMAP.md
+/HANDOFF.md
+/.claude/skills/handoff-*/

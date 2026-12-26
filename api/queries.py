@@ -210,6 +210,43 @@ def get_fund(con: duckdb.DuckDBPyConnection, fund_id: str) -> FundHeader | None:
     )
 
 
+class WatchlistItem(TypedDict):
+    rnk: int
+    fund_id: str
+    display_name: str
+    vocation: str
+    sortino_3y: float
+
+
+# dbt selects and ranks the funds; the API only reads the result.
+_LIST_WATCHLIST_SQL = """
+select p.rnk,
+       d.registration_number || '-' || d.compartment_number as fund_id,
+       d.display_name,
+       d.vocation,
+       p.sortino_3y
+from mart_fund_panorama p
+join dim_compartment d using (compartment_id)
+where p.watchlist_status = 'selected'
+order by p.rnk
+"""
+
+
+def list_watchlist(con: duckdb.DuckDBPyConnection) -> list[WatchlistItem]:
+    """Funds selected for the watchlist, best rank first."""
+    rows = con.execute(_LIST_WATCHLIST_SQL).fetchall()
+    return [
+        WatchlistItem(
+            rnk=row[0],
+            fund_id=row[1],
+            display_name=row[2],
+            vocation=row[3],
+            sortino_3y=row[4],
+        )
+        for row in rows
+    ]
+
+
 class RunMeta(TypedDict):
     as_of_period: str
     as_of_date: date

@@ -194,11 +194,26 @@ own cap for callers that do not go through the API.
 **Problem.** Most endpoints will be about funds, and they need the same cursor
 dependency as the ones in `main.py`.
 
-**Decision.** Fund endpoints live in `api/routers/funds.py`, shared
-dependencies in `api/deps.py`, and `/health` and `/meta` in `api/main.py`.
+**Decision.** Fund endpoints live in `api/routers/funds.py`, the watchlist in
+`api/routers/watchlist.py`, shared dependencies in `api/deps.py`, and
+`/health` and `/meta` in `api/main.py`.
 
 **Why.** `main.py` imports the routers, so a dependency defined there would
 create a circular import.
+
+## The watchlist is selected in dbt, not in the API
+
+**Problem.** `/watchlist` needs a selection rule and an order, and the Sortino
+of a bond fund is not comparable with that of an equity fund.
+
+**Decision.** `list_watchlist` only reads `watchlist_status` and `rnk` from
+`mart_fund_panorama`. dbt ranks each fund within its own category and keeps
+the best two per category, up to 20 in total.
+
+**Why.** The rule lives in one place, with its thresholds in
+`dbt_project.yml`. Sortino values are not in order in the response, because
+the rank compares position among peers. Fund size plays no part, except to
+break ties.
 
 ## Tests run against a hand-built Gold fixture
 
