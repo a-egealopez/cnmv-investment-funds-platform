@@ -204,3 +204,22 @@ def test_get_meta_fails_loudly_without_market_row_at_cutoff(tmp_path):
     with pytest.raises(RuntimeError):
         queries.get_meta(connection)
     connection.close()
+
+
+def test_list_watchlist_returns_selected_funds_by_rank(con):
+    assert queries.list_watchlist(con) == [
+        {
+            "rnk": 1,
+            "fund_id": "9994-0",
+            "display_name": "SELECCIÓN RENTA FIJA, FI",
+            "vocation": "Renta Fija Euro",
+            "sortino_3y": 1.9,
+        },
+        {
+            "rnk": 2,
+            "fund_id": "9992-1",
+            "display_name": "EXAMPLE UMBRELLA, FI · EXAMPLE UMBRELLA/COMPARTMENT B",
+            "vocation": "Renta Variable Internacional",
+            "sortino_3y": 3.1,
+        },
+    ]

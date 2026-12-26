@@ -19,6 +19,7 @@ TABLES = [
     "fact_compartment_monthly",
     "meta_run",
     "fact_market_fee_and_aum",
+    "mart_fund_panorama",
 ]
 
 
@@ -171,6 +172,29 @@ def create_fact_market_fee_and_aum(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
+def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table mart_fund_panorama (
+            compartment_id   BIGINT,
+            watchlist_status VARCHAR,
+            rnk              BIGINT,
+            sortino_3y       DOUBLE
+        )
+        """
+    )
+    # Rank 1 has the lower Sortino on purpose: the watchlist must follow rnk,
+    # which compares each fund with its own category, not the raw Sortino.
+    con.execute(
+        """
+        insert into mart_fund_panorama values
+            (1, 'not_selected', NULL, 0.4),
+            (3, 'selected', 2, 3.1),
+            (5, 'selected', 1, 1.9)
+        """
+    )
+
+
 def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     output = output.resolve()
     if output == REAL_GOLD.resolve():
@@ -187,6 +211,7 @@ def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     create_fact_compartment_monthly(con)
     create_meta_run(con)
     create_fact_market_fee_and_aum(con)
+    create_mart_fund_panorama(con)
     for table in TABLES:
         path = output / f"{table}.parquet"
         con.execute(f"copy {table} to '{path}' (format parquet)")
