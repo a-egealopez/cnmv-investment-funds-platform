@@ -20,6 +20,16 @@ FundId = Annotated[
     ),
 ]
 
+ClassNumber = Annotated[
+    int,
+    Path(
+        ge=0,
+        le=2**63 - 1,  # BIGINT in Gold
+        description="Number of the share class within the fund.",
+        examples=[1],
+    ),
+]
+
 
 @router.get(
     "",
@@ -62,3 +72,66 @@ def fund(fund_id: FundId, cursor: Cursor) -> dict[str, object]:
         raise HTTPException(status_code=404, detail=f"Fund {fund_id} not found")
     as_of_period = queries.get_meta(cursor)["as_of_period"]
     return {"as_of_period": as_of_period, **header}
+
+
+@router.get(
+    "/{fund_id}/classes",
+    response_model=schemas.ShareClassList,
+    summary="Share classes of the fund",
+    responses={404: {"description": "Fund not found"}},
+)
+def classes(fund_id: FundId, cursor: Cursor) -> dict[str, object]:
+    items = queries.list_classes(cursor, fund_id)
+    if items is None:
+        raise HTTPException(status_code=404, detail=f"Fund {fund_id} not found")
+    as_of_period = queries.get_meta(cursor)["as_of_period"]
+    return {
+        "as_of_period": as_of_period,
+        "fund_id": fund_id,
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get(
+    "/{fund_id}/classes/{class_number}",
+    response_model=schemas.ShareClassDetail,
+    summary="One share class: ISIN, currency, status and expense ratio",
+    responses={404: {"description": "Fund or share class not found"}},
+)
+def share_class(
+    fund_id: FundId, class_number: ClassNumber, cursor: Cursor
+) -> dict[str, object]:
+    item = queries.get_class(cursor, fund_id, class_number)
+    if item is None:
+        raise _class_not_found(fund_id, class_number)
+    as_of_period = queries.get_meta(cursor)["as_of_period"]
+    return {"as_of_period": as_of_period, "fund_id": fund_id, **item}
+
+
+@router.get(
+    "/{fund_id}/classes/{class_number}/nav",
+    response_model=schemas.ClassNav,
+    summary="Weekly NAV history of one share class",
+    responses={404: {"description": "Fund or share class not found"}},
+)
+def class_nav(
+    fund_id: FundId, class_number: ClassNumber, cursor: Cursor
+) -> dict[str, object]:
+    items = queries.get_class_nav(cursor, fund_id, class_number)
+    if items is None:
+        raise _class_not_found(fund_id, class_number)
+    as_of_period = queries.get_meta(cursor)["as_of_period"]
+    return {
+        "as_of_period": as_of_period,
+        "fund_id": fund_id,
+        "class_number": class_number,
+        "count": len(items),
+        "items": items,
+    }
+
+
+def _class_not_found(fund_id: str, class_number: int) -> HTTPException:
+    return HTTPException(
+        status_code=404, detail=f"Class {class_number} of fund {fund_id} not found"
+    )

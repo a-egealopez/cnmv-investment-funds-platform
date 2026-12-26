@@ -24,13 +24,15 @@ that can change between builds, so they cannot appear in a URL or a bookmark.
 
 **Decision.** A fund is identified by its CNMV registration number and
 compartment number, e.g. `4841-0`, in a strict canonical form:
-`^[1-9][0-9]*-(0|[1-9][0-9]*)$`, checked with `re.fullmatch`. Internal keys
+`^[1-9][0-9]{0,17}-(0|[1-9][0-9]{0,17})$`, checked with `re.fullmatch`. Internal keys
 never leave the query layer.
 
 **Why.** One URL per fund: `04841-0` or `4841-00` are rejected rather than
 treated as aliases. `[0-9]` instead of `\d` because `\d` accepts non-ASCII
 digits; `fullmatch` instead of `match` with `$` because `$` accepts a trailing
-newline; no `int()` before the regex because `int()` accepts spaces, `_` and `+`.
+newline; at most 18 digits because a longer number does not fit in a `BIGINT`
+and the query would fail; no `int()` before the regex because `int()` accepts
+spaces, `_` and `+`.
 
 **Assumption.** The ID ignores the fund type: every compartment in Gold is an
 `FI`, and `(registration_number, compartment_number)` is unique. If other IIC
@@ -198,11 +200,40 @@ own cap for callers that do not go through the API.
 dependency as the ones in `main.py`.
 
 **Decision.** Fund endpoints live in `api/routers/funds.py`, the watchlist in
-`api/routers/watchlist.py`, shared dependencies in `api/deps.py`, and
+`api/routers/watchlist.py`, the €STR in `api/routers/benchmark.py`, shared dependencies in `api/deps.py`, and
 `/health` and `/meta` in `api/main.py`.
 
 **Why.** `main.py` imports the routers, so a dependency defined there would
 create a circular import.
+
+## Share classes are a sub-resource of the fund
+
+**Problem.** Each share class has its own NAV and expenses, and its ISIN does
+not always identify it: two classes of one fund can share an ISIN.
+
+**Decision.** A class is `/funds/{id}/classes/{class_number}`, with its weekly
+NAV under `/nav`. An unknown class returns 404, never the representative one. A
+class that exists but has no NAV returns 200 and an empty list. The fund
+endpoint does not repeat the class list.
+
+**Why.** The URL shows what belongs to the class and what to the fund. The list
+includes inactive classes, with their status, so the client decides which ones
+to offer.
+
+## The API returns series as published, not rebased
+
+**Problem.** The performance chart compares the NAV with €STR on a base of 100,
+and the base depends on the period the user picks.
+
+**Decision.** `/nav` and `/benchmark/estr` return the original values, keyed by
+the Sunday that closes each week. The client rebases them.
+
+**Why.** One response serves every period, and the values can be checked against
+the source. The last week can close after the cut-off, but its value never does:
+it is the last one available by then.
+
+**Note.** `total_expense_ratio_rate` is the CNMV figure for one quarter. The API
+returns it with its date and does not annualise it.
 
 ## The watchlist is selected in dbt, not in the API
 

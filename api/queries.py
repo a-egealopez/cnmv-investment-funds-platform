@@ -10,7 +10,8 @@ from typing import TypedDict
 import duckdb
 
 # Canonical public fund ID: <registration>-<compartment>, no leading zeros.
-FUND_ID_PATTERN = r"^[1-9][0-9]*-(0|[1-9][0-9]*)$"
+# At most 18 digits each, so both always fit in Gold's BIGINT.
+FUND_ID_PATTERN = r"^[1-9][0-9]{0,17}-(0|[1-9][0-9]{0,17})$"
 _FUND_ID = re.compile(FUND_ID_PATTERN)
 SEARCH_LIMIT_DEFAULT = 20
 SEARCH_LIMIT_MAX = 100
@@ -208,6 +209,132 @@ def get_fund(con: duckdb.DuckDBPyConnection, fund_id: str) -> FundHeader | None:
         is_in_panorama=row[7],
         default_class_number=row[8],
     )
+
+
+class ShareClass(TypedDict):
+    class_number: int
+    class_name: str
+    isin: str
+    class_currency_code: str
+    is_active: bool
+    is_representative: bool
+    status: str | None
+    status_reason: str | None
+    total_expense_ratio_rate: float | None
+    total_expense_ratio_date: date | None
+
+
+_LIST_CLASSES_SQL = """
+with latest_ter as (
+    select f.class_id,
+           max(f.date_key) as date_key,
+           arg_max(f.total_expense_ratio_rate, f.date_key) as ter
+    from fact_fund_quarterly_metrics f
+    join meta_run r on f.date_key <= cast(strftime(r.as_of_date, '%Y%m%d') as integer)
+    group by f.class_id
+)
+select c.class_number,
+       c.class_name,
+       c.isin,
+       c.class_currency_code,
+       coalesce(s.is_active, false) as is_active,
+       coalesce(s.is_representative, false) as is_representative,
+       s.status,
+       s.status_reason,
+       t.ter,
+       cast(strptime(cast(t.date_key as varchar), '%Y%m%d') as date) as ter_date
+from dim_class c
+left join mart_fund_class_status s using (class_id)
+left join latest_ter t using (class_id)
+where c.compartment_id = $compartment_id
+order by c.class_number
+"""
+
+
+def list_classes(
+    con: duckdb.DuckDBPyConnection, fund_id: str
+) -> list[ShareClass] | None:
+    """Every share class of a fund, active or not, or None if the fund is unknown."""
+    compartment_id = resolve_fund_id(con, fund_id)
+    if compartment_id is None:
+        return None
+    rows = con.execute(_LIST_CLASSES_SQL, {"compartment_id": compartment_id}).fetchall()
+    return [
+        ShareClass(
+            class_number=row[0],
+            class_name=row[1],
+            isin=row[2],
+            class_currency_code=row[3],
+            is_active=row[4],
+            is_representative=row[5],
+            status=row[6],
+            status_reason=row[7],
+            total_expense_ratio_rate=row[8],
+            total_expense_ratio_date=row[9],
+        )
+        for row in rows
+    ]
+
+
+def get_class(
+    con: duckdb.DuckDBPyConnection, fund_id: str, class_number: int
+) -> ShareClass | None:
+    """One share class, or None if unknown; never falls back to another class."""
+    for share_class in list_classes(con, fund_id) or []:
+        if share_class["class_number"] == class_number:
+            return share_class
+    return None
+
+
+class NavPoint(TypedDict):
+    week_end_date: date
+    nav: float
+
+
+_GET_CLASS_NAV_SQL = """
+select d.date_day as week_end_date, cast(f.nav as double) as nav
+from fact_class_nav_weekly f
+join dim_date d using (date_key)
+where f.class_id = $class_id
+order by d.date_day
+"""
+
+
+def get_class_nav(
+    con: duckdb.DuckDBPyConnection, fund_id: str, class_number: int
+) -> list[NavPoint] | None:
+    """Weekly NAV of a share class, oldest first, or None if the class is unknown."""
+    compartment_id = resolve_fund_id(con, fund_id)
+    if compartment_id is None:
+        return None
+    class_id = resolve_class(con, compartment_id, class_number)
+    if class_id is None:
+        return None
+    rows = con.execute(_GET_CLASS_NAV_SQL, {"class_id": class_id}).fetchall()
+    return [NavPoint(week_end_date=row[0], nav=row[1]) for row in rows]
+
+
+class EstrPoint(TypedDict):
+    week_end_date: date
+    estr_date: date
+    estr_index: float
+
+
+_GET_ESTR_INDEX_SQL = """
+select d.date_day as week_end_date, f.estr_date, f.estr_index
+from fact_estr_weekly f
+join dim_date d using (date_key)
+order by d.date_day
+"""
+
+
+def get_estr_index(con: duckdb.DuckDBPyConnection) -> list[EstrPoint]:
+    """Weekly compounded €STR index, oldest first."""
+    rows = con.execute(_GET_ESTR_INDEX_SQL).fetchall()
+    return [
+        EstrPoint(week_end_date=row[0], estr_date=row[1], estr_index=row[2])
+        for row in rows
+    ]
 
 
 class WatchlistItem(TypedDict):

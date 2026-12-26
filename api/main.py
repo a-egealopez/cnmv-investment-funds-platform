@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from api import __version__, queries, schemas
 from api.deps import Cursor
-from api.routers import funds, watchlist
+from api.routers import benchmark, funds, watchlist
 from config import EXPORTS_DIR
 
 GOLD_EXPORT_DIR = EXPORTS_DIR / "gold_bi"
@@ -39,6 +39,7 @@ app = FastAPI(
 )
 app.include_router(funds.router)
 app.include_router(watchlist.router)
+app.include_router(benchmark.router)
 
 
 @app.get(

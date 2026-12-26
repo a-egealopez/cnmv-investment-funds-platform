@@ -20,6 +20,10 @@ TABLES = [
     "meta_run",
     "fact_market_fee_and_aum",
     "mart_fund_panorama",
+    "fact_fund_quarterly_metrics",
+    "dim_date",
+    "fact_class_nav_weekly",
+    "fact_estr_weekly",
 ]
 
 
@@ -54,27 +58,29 @@ def create_dim_class(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         create table dim_class (
-            class_id       BIGINT,
-            compartment_id BIGINT,
-            class_number   BIGINT,
-            isin           VARCHAR
+            class_id            BIGINT,
+            compartment_id      BIGINT,
+            class_number        BIGINT,
+            class_name          VARCHAR,
+            isin                VARCHAR,
+            class_currency_code VARCHAR
         )
         """
     )
     con.execute(
         """
         insert into dim_class values
-            (-1, NULL, NULL, 'N/D'),
-            (101, 1, 1, 'ES0999000010'),
-            (102, 1, 2, 'ES0999000020'),
-            (103, 1, 3, 'ES0999000020'),
-            (200, 2, 0, 'ES0999100000'),
-            (201, 2, 1, 'ES0999100010'),
-            (300, 3, 0, 'ES0999210000'),
-            (401, 4, 1, 'ES0999300010'),
-            (402, 4, 2, 'ES0999300020'),
-            (501, 5, 1, 'ES0999400010'),
-            (502, 5, 2, 'ES0999400020')
+            (-1, NULL, NULL, NULL, 'N/D', NULL),
+            (101, 1, 1, 'CLASE A', 'ES0999000010', 'EUR'),
+            (102, 1, 2, 'CLASE I', 'ES0999000020', 'USD'),
+            (103, 1, 3, 'CLASE R', 'ES0999000020', 'EUR'),
+            (200, 2, 0, 'CLASE 0', 'ES0999100000', 'EUR'),
+            (201, 2, 1, 'CLASE A', 'ES0999100010', 'EUR'),
+            (300, 3, 0, 'CLASE 0', 'ES0999210000', 'EUR'),
+            (401, 4, 1, 'CLASE A', 'ES0999300010', 'EUR'),
+            (402, 4, 2, 'CLASE B', 'ES0999300020', 'EUR'),
+            (501, 5, 1, 'CLASE A', 'ES0999400010', 'EUR'),
+            (502, 5, 2, 'CLASE B', 'ES0999400020', 'EUR')
         """
     )
 
@@ -86,7 +92,9 @@ def create_mart_fund_class_status(con: duckdb.DuckDBPyConnection) -> None:
             class_id          BIGINT,
             is_active         BOOLEAN,
             is_representative BOOLEAN,
-            is_in_panorama    BOOLEAN
+            is_in_panorama    BOOLEAN,
+            status            VARCHAR,
+            status_reason     VARCHAR
         )
         """
     )
@@ -94,15 +102,15 @@ def create_mart_fund_class_status(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         insert into mart_fund_class_status values
-            (101, true, true, true),
-            (102, true, false, false),
-            (103, false, false, false),
-            (201, false, false, false),
-            (300, true, true, true),
-            (401, false, false, false),
-            (402, true, false, false),
-            (501, true, false, false),
-            (502, true, true, true)
+            (101, true, true, true, 'in_panorama', NULL),
+            (102, true, false, false, 'other_currency', 'Class currency is not EUR'),
+            (103, false, false, false, 'no_recent_nav', 'No recent NAV'),
+            (201, false, false, false, 'no_recent_nav', 'No recent NAV'),
+            (300, true, true, true, 'in_panorama', NULL),
+            (401, false, false, false, 'no_recent_nav', 'No recent NAV'),
+            (402, true, false, false, 'short_history', 'Short history'),
+            (501, true, false, false, 'not_representative', 'Another class'),
+            (502, true, true, true, 'in_panorama', NULL)
         """
     )
 
@@ -197,6 +205,88 @@ def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
+def create_fact_fund_quarterly_metrics(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table fact_fund_quarterly_metrics (
+            class_id                 BIGINT,
+            date_key                 INTEGER,
+            total_expense_ratio_rate DOUBLE
+        )
+        """
+    )
+    # 20260930 is after the cut-off on purpose. Class 102 has no row.
+    con.execute(
+        """
+        insert into fact_fund_quarterly_metrics values
+            (101, 20260331, 0.0040),
+            (101, 20260630, 0.0045),
+            (101, 20260930, 0.0099),
+            (103, 20250630, 0.0030)
+        """
+    )
+
+
+def create_dim_date(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table dim_date (
+            date_key INTEGER,
+            date_day DATE
+        )
+        """
+    )
+    con.execute(
+        """
+        insert into dim_date values
+            (20260816, DATE '2026-08-16'),
+            (20260823, DATE '2026-08-23'),
+            (20260830, DATE '2026-08-30')
+        """
+    )
+
+
+def create_fact_class_nav_weekly(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table fact_class_nav_weekly (
+            class_id BIGINT,
+            date_key INTEGER,
+            nav      DECIMAL(18,4)
+        )
+        """
+    )
+    # Out of order on purpose. Class 101 has no NAV in the week of 20260823 and
+    # class 103 has none at all.
+    con.execute(
+        """
+        insert into fact_class_nav_weekly values
+            (101, 20260830, 10.25),
+            (102, 20260823, 99.0),
+            (101, 20260816, 10.0)
+        """
+    )
+
+
+def create_fact_estr_weekly(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute(
+        """
+        create table fact_estr_weekly (
+            date_key   INTEGER,
+            estr_date  DATE,
+            estr_index DOUBLE
+        )
+        """
+    )
+    con.execute(
+        """
+        insert into fact_estr_weekly values
+            (20260830, DATE '2026-08-28', 109.68),
+            (20260823, DATE '2026-08-21', 109.64)
+        """
+    )
+
+
 def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     output = output.resolve()
     if output == REAL_GOLD.resolve():
@@ -214,6 +304,10 @@ def build_fixture(output: Path = DEFAULT_OUTPUT) -> None:
     create_meta_run(con)
     create_fact_market_fee_and_aum(con)
     create_mart_fund_panorama(con)
+    create_fact_fund_quarterly_metrics(con)
+    create_dim_date(con)
+    create_fact_class_nav_weekly(con)
+    create_fact_estr_weekly(con)
     for table in TABLES:
         path = output / f"{table}.parquet"
         con.execute(f"copy {table} to '{path}' (format parquet)")

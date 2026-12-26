@@ -23,7 +23,7 @@ def test_resolve_fund_id_returns_compartment_id(con, fund_id, expected):
     assert queries.resolve_fund_id(con, fund_id) == expected
 
 
-@pytest.mark.parametrize("fund_id", ["9992-0", "9999-9"])
+@pytest.mark.parametrize("fund_id", ["9992-0", "9999-9", "9" * 18 + "-0"])
 def test_resolve_fund_id_unknown_returns_none(con, fund_id):
     assert queries.resolve_fund_id(con, fund_id) is None
 
@@ -41,6 +41,8 @@ def test_resolve_fund_id_unknown_returns_none(con, fund_id):
         "+9990-0",
         "٩٩٩٠-٠",
         "",
+        "9" * 19 + "-0",
+        "9990-" + "9" * 19,
     ],
 )
 def test_resolve_fund_id_malformed_returns_none(con, fund_id):
@@ -225,5 +227,89 @@ def test_list_watchlist_returns_selected_funds_by_rank(con):
             "cagr_3y": 0.12,
             "max_drawdown_3y": 0.08,
             "sortino_3y": 3.1,
+        },
+    ]
+
+
+def test_list_classes_returns_every_class_in_order(con):
+    classes = queries.list_classes(con, "9990-0")
+    assert classes is not None
+    assert [c["class_number"] for c in classes] == [1, 2, 3]
+    assert [c["is_active"] for c in classes] == [True, True, False]
+
+
+def test_list_classes_keeps_class_without_status(con):
+    classes = queries.list_classes(con, "9991-0")
+    assert classes is not None
+    assert classes[0]["class_number"] == 0
+    assert classes[0]["is_active"] is False
+    assert classes[0]["status"] is None
+
+
+def test_list_classes_unknown_fund_returns_none(con):
+    assert queries.list_classes(con, "9999-9") is None
+
+
+def test_get_class_returns_latest_ter_up_to_cutoff(con):
+    assert queries.get_class(con, "9990-0", 1) == {
+        "class_number": 1,
+        "class_name": "CLASE A",
+        "isin": "ES0999000010",
+        "class_currency_code": "EUR",
+        "is_active": True,
+        "is_representative": True,
+        "status": "in_panorama",
+        "status_reason": None,
+        "total_expense_ratio_rate": 0.0045,
+        "total_expense_ratio_date": date(2026, 6, 30),
+    }
+
+
+def test_get_class_without_ter_returns_none_values(con):
+    share_class = queries.get_class(con, "9990-0", 2)
+    assert share_class is not None
+    assert share_class["total_expense_ratio_rate"] is None
+    assert share_class["total_expense_ratio_date"] is None
+
+
+@pytest.mark.parametrize(
+    ("fund_id", "class_number"), [("9990-0", 4), ("9993-0", 0), ("9999-9", 1)]
+)
+def test_get_class_unknown_returns_none(con, fund_id, class_number):
+    assert queries.get_class(con, fund_id, class_number) is None
+
+
+def test_get_class_nav_returns_own_weeks_oldest_first(con):
+    points = queries.get_class_nav(con, "9990-0", 1)
+    assert points is not None
+    assert points == [
+        {"week_end_date": date(2026, 8, 16), "nav": 10.0},
+        {"week_end_date": date(2026, 8, 30), "nav": 10.25},
+    ]
+    assert isinstance(points[0]["nav"], float)  # Gold stores a DECIMAL
+
+
+def test_get_class_nav_known_class_without_nav_returns_empty_list(con):
+    assert queries.get_class_nav(con, "9990-0", 3) == []
+
+
+@pytest.mark.parametrize(
+    ("fund_id", "class_number"), [("9990-0", 4), ("9999-9", 1), ("abc", 1)]
+)
+def test_get_class_nav_unknown_returns_none(con, fund_id, class_number):
+    assert queries.get_class_nav(con, fund_id, class_number) is None
+
+
+def test_get_estr_index_returns_weeks_oldest_first(con):
+    assert queries.get_estr_index(con) == [
+        {
+            "week_end_date": date(2026, 8, 23),
+            "estr_date": date(2026, 8, 21),
+            "estr_index": 109.64,
+        },
+        {
+            "week_end_date": date(2026, 8, 30),
+            "estr_date": date(2026, 8, 28),
+            "estr_index": 109.68,
         },
     ]
