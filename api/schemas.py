@@ -225,6 +225,42 @@ class FundPeers(BaseModel):
     )
 
 
+class PeerGrowthPoint(BaseModel):
+    week_end_date: date = Field(
+        description="Sunday that closes the week.", examples=["2026-08-30"]
+    )
+    median_index: float = Field(
+        description="Median growth of the peers since the base week, which is 100.",
+        examples=[136.8],
+    )
+    n_funds: int = Field(
+        description="Peers with a NAV both that week and in the base week.",
+        examples=[236],
+    )
+
+
+class PeerGrowth(BaseModel):
+    as_of_period: str = Field(
+        description="Data cut-off month (YYYYMM).", examples=["202608"]
+    )
+    fund_id: str = Field(
+        description="CNMV registration number and compartment number.",
+        examples=["9990-0"],
+    )
+    vocation: str = Field(
+        description="CNMV investment category that defines the group, in Spanish.",
+        examples=["Renta Fija Euro"],
+    )
+    since: date = Field(description="Base week requested.", examples=["2021-09-05"])
+    count: int = Field(description="Number of weeks.", examples=[262])
+    items: list[PeerGrowthPoint] = Field(
+        description=(
+            "Weekly median, oldest first. Empty if the fund is not ranked or no peer "
+            "has a NAV in the base week."
+        )
+    )
+
+
 class SourceFile(BaseModel):
     source: str = Field(description="`cnmv` or `ecb`.", examples=["cnmv"])
     source_key: str = Field(

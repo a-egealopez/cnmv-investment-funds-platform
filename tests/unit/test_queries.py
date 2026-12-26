@@ -392,6 +392,33 @@ def test_list_fund_peers_unknown_returns_none(con):
     assert queries.list_fund_peers(con, "9999-9") is None
 
 
+def test_get_peer_growth_is_the_median_of_the_growth_of_each_fund(con):
+    # From the same base week, one fund grows to 102.5 and the other to 110.
+    assert queries.get_peer_growth(con, "9990-0", date(2026, 8, 16)) == [
+        {"week_end_date": date(2026, 8, 16), "median_index": 100.0, "n_funds": 2},
+        {
+            "week_end_date": date(2026, 8, 30),
+            "median_index": pytest.approx(106.25),
+            "n_funds": 2,
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    ("fund_id", "since"),
+    [
+        ("9995-0", date(2026, 8, 16)),  # not ranked
+        ("9990-0", date(2026, 8, 23)),  # no peer has a NAV that week
+    ],
+)
+def test_get_peer_growth_without_peers_returns_empty_list(con, fund_id, since):
+    assert queries.get_peer_growth(con, fund_id, since) == []
+
+
+def test_get_peer_growth_unknown_returns_none(con):
+    assert queries.get_peer_growth(con, "9999-9", date(2026, 8, 16)) is None
+
+
 def test_list_source_files_keeps_only_months_of_the_fund(con):
     files = queries.list_source_files(con, "9990-0")
     assert files is not None

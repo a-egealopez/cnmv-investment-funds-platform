@@ -252,6 +252,21 @@ empty list for a fund that is not ranked.
 new percentiles, which would be business logic outside dbt. The largest category
 has 279 funds, so the response needs no pagination.
 
+## The category median is computed for the period requested
+
+**Problem.** The performance chart needs the median growth of the category, and
+it changes with the base week, which depends on the period and on the age of the
+fund.
+
+**Decision.** `/funds/{id}/peers/growth?since=` takes the base week and returns
+the weekly median on a base of 100, with the number of funds behind it. It is
+empty for a fund that is not ranked. The definition is in
+[financial_metrics.md](../analytics/financial_metrics.md#category-median-over-time).
+
+**Why.** A median cannot be rebased afterwards, so a dbt table would need one
+series per category and base week. dbt still decides who is ranked. The largest
+category takes less than 0.1 seconds.
+
 ## Sources list the months a fund reports
 
 **Problem.** Each CNMV file covers every fund for one month, so there is no file

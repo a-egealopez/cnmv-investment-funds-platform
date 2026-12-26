@@ -200,6 +200,19 @@ This process found and fixed two defects:
 - **Noise.** A 3-year weekly series has about 156 observations, so small differences between close peers should not be over-read.
 - **Survivorship.** Funds that were merged or liquidated before the cut-off are not ranked.
 
+## Category median over time
+
+The performance chart compares the fund with the median of its category. For each week `t` since the base week `b`:
+
+`median_index_t = 100 * median(NAV_t / NAV_b)`
+
+- **Who takes part.** The ranked funds of the same vocation with a NAV in the base week, through their representative class. The fund itself is included, as in the peer ranking.
+- **How to read it.** A fund that ends above the line has grown more than at least half of that group.
+- **Why not chain the weekly medians.** The median of each week belongs to a different fund, so the chained series drifts from what the middle fund returned: 179 against 171 in Renta Variable Euro over 5 years.
+- **Survivorship.** Only funds ranked today take part. Closed funds, and those too young for the period, are left out, so long periods can look better than the category was.
+
+It is an own calculation, not an official index or the fund's benchmark.
+
 ## Metrics that need a benchmark
 
 | Metric | Formula |

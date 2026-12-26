@@ -105,6 +105,25 @@ def test_peers_returns_ranked_funds_of_the_category(client):
     assert [item["fund_id"] for item in body["items"]] == ["9994-0", "9990-0"]
 
 
+def test_peer_growth_returns_the_median_since_the_base_week(client):
+    response = client.get("/funds/9990-0/peers/growth?since=2026-08-16")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["vocation"] == "Renta Fija Euro"
+    assert body["since"] == "2026-08-16"
+    assert body["count"] == 2
+    assert body["items"][-1] == {
+        "week_end_date": "2026-08-30",
+        "median_index": pytest.approx(106.25),
+        "n_funds": 2,
+    }
+
+
+@pytest.mark.parametrize("query", ["", "?since=yesterday"])
+def test_peer_growth_without_valid_date_returns_422(client, query):
+    assert client.get(f"/funds/9990-0/peers/growth{query}").status_code == 422
+
+
 def test_peers_of_unranked_fund_returns_empty_list(client):
     response = client.get("/funds/9995-0/peers")
     assert response.status_code == 200
@@ -265,6 +284,7 @@ def test_class_nav_without_data_returns_empty_list(client):
     [
         ("/funds/9999-9/classes", "Fund 9999-9 not found"),
         ("/funds/9999-9/peers", "Fund 9999-9 not found"),
+        ("/funds/9999-9/peers/growth?since=2026-08-16", "Fund 9999-9 not found"),
         ("/funds/9999-9/sources", "Fund 9999-9 not found"),
         ("/funds/9990-0/classes/4", "Class 4 of fund 9990-0 not found"),
         ("/funds/9990-0/classes/4/nav", "Class 4 of fund 9990-0 not found"),

@@ -190,6 +190,7 @@ def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
         """
         create table mart_fund_panorama (
             compartment_id    BIGINT,
+            class_id          BIGINT,
             watchlist_status  VARCHAR,
             rnk               BIGINT,
             ret_1y            DOUBLE,
@@ -220,16 +221,16 @@ def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         insert into mart_fund_panorama values
-            (1, 'not_selected', NULL,
+            (1, 101, 'not_selected', NULL,
              0.02, 0.02, 0.01, 0.01, 0.03, 0.03, 0.4, 0.01, 0.04, 0.07, 0.2,
              3, 'ok', 120000000, 900, 2, 100, 4, 1),
-            (3, 'selected', 2,
+            (3, 300, 'selected', 2,
              0.15, 0.10, 0.05, 0.12, 0.11, 0.08, 3.1, 0.10, 0.12, 0.20, 1.5,
              5, 'ok', 80000000, 400, 1, 1, 1, 5),
-            (5, 'selected', 1,
+            (5, 502, 'selected', 1,
              0.03, 0.01, 0.005, 0.05, 0.02, 0.02, 1.9, 0.04, 0.03, 0.06, 1.2,
              3, 'ok', 250000000, 8400, 2, 1, 1, 5),
-            (6, 'not_selected', NULL,
+            (6, 600, 'not_selected', NULL,
              0.02, 0.01, 0.005, 0.03, 0.01, 0.01, 0.9, NULL, NULL, NULL, NULL,
              2, 'ok', 50000000, 200, NULL, NULL, NULL, NULL)
         """
@@ -287,14 +288,17 @@ def create_fact_class_nav_weekly(con: duckdb.DuckDBPyConnection) -> None:
         )
         """
     )
-    # Out of order on purpose. Class 101 has no NAV in the week of 20260823 and
+    # Out of order on purpose. Classes 101 and 502 represent the two ranked funds of
+    # the same category. Class 101 has no NAV in the week of 20260823 and
     # class 103 has none at all.
     con.execute(
         """
         insert into fact_class_nav_weekly values
             (101, 20260830, 10.25),
             (102, 20260823, 99.0),
-            (101, 20260816, 10.0)
+            (101, 20260816, 10.0),
+            (502, 20260830, 22.0),
+            (502, 20260816, 20.0)
         """
     )
 
