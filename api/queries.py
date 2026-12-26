@@ -215,6 +215,8 @@ class WatchlistItem(TypedDict):
     fund_id: str
     display_name: str
     vocation: str
+    cagr_3y: float
+    max_drawdown_3y: float
     sortino_3y: float
 
 
@@ -224,6 +226,8 @@ select p.rnk,
        d.registration_number || '-' || d.compartment_number as fund_id,
        d.display_name,
        d.vocation,
+       p.cagr_3y,
+       p.max_drawdown_3y,
        p.sortino_3y
 from mart_fund_panorama p
 join dim_compartment d using (compartment_id)
@@ -241,7 +245,9 @@ def list_watchlist(con: duckdb.DuckDBPyConnection) -> list[WatchlistItem]:
             fund_id=row[1],
             display_name=row[2],
             vocation=row[3],
-            sortino_3y=row[4],
+            cagr_3y=row[4],
+            max_drawdown_3y=row[5],
+            sortino_3y=row[6],
         )
         for row in rows
     ]

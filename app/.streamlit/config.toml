@@ -1,0 +1,18 @@
+# IberForge identity: midnight indigo, with turquoise (#2DD4BF) as the accent.
+[theme]
+base = "light"
+primaryColor = "#1E1B4B"
+linkColor = "#1E1B4B"
+backgroundColor = "#F3F3FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1B1F24"
+borderColor = "#CFCFE3"
+dataframeHeaderBackgroundColor = "#1E1B4B"
+dataframeHeaderTextColor = "#FFFFFF"
+paddingTop = "1rem"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

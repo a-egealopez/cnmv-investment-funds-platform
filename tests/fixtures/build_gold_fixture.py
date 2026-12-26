@@ -179,6 +179,8 @@ def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
             compartment_id   BIGINT,
             watchlist_status VARCHAR,
             rnk              BIGINT,
+            cagr_3y          DOUBLE,
+            max_drawdown_3y  DOUBLE,
             sortino_3y       DOUBLE
         )
         """
@@ -188,9 +190,9 @@ def create_mart_fund_panorama(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         insert into mart_fund_panorama values
-            (1, 'not_selected', NULL, 0.4),
-            (3, 'selected', 2, 3.1),
-            (5, 'selected', 1, 1.9)
+            (1, 'not_selected', NULL, 0.01, 0.03, 0.4),
+            (3, 'selected', 2, 0.12, 0.08, 3.1),
+            (5, 'selected', 1, 0.05, 0.02, 1.9)
         """
     )
 

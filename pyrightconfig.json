@@ -1,5 +1,6 @@
 {
-  "include": ["api", "ingestion", "spark", "bi", "tests/unit", "config.py"],
+  "include": ["api", "app", "ingestion", "spark", "bi", "tests/unit", "config.py"],
+  "extraPaths": ["app"],
   "typeCheckingMode": "standard",
   "pythonVersion": "3.12"
 }

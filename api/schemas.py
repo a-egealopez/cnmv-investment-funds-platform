@@ -9,9 +9,10 @@ from pydantic import BaseModel, Field
 
 class Health(BaseModel):
     status: str = Field(description="Always `ok` while the API is up.", examples=["ok"])
-    version: str = Field(
-        description="Deployed application version; `dev` in a local run.",
-        examples=["2.0.0"],
+    version: str = Field(description="Release version.", examples=["2.0.0"])
+    commit: str = Field(
+        description="Commit the image was built from; `dev` in a local run.",
+        examples=["sha-32ca2be"],
     )
 
 
@@ -134,6 +135,17 @@ class WatchlistItem(BaseModel):
     vocation: str = Field(
         description="CNMV investment category, in Spanish.",
         examples=["Renta Fija Euro"],
+    )
+    cagr_3y: float = Field(
+        description="3-year annualised return, as a fraction (0.05 is 5 %).",
+        examples=[0.05],
+    )
+    max_drawdown_3y: float = Field(
+        description=(
+            "Largest fall from a peak in 3 years, as a positive fraction "
+            "(0.02 is a 2 % fall)."
+        ),
+        examples=[0.02],
     )
     sortino_3y: float = Field(
         description=(

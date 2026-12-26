@@ -51,7 +51,7 @@ jobs:
 
       # -ll: only medium and high severity
       - name: Bandit
-        run: bandit -r ingestion spark dags api -ll -q
+        run: bandit -r ingestion spark dags api app -ll -q
 
   # SCA: software composition analysis of third-party dependencies
   deps-audit:
@@ -68,7 +68,7 @@ jobs:
         run: pip install pip-audit==2.9.0
 
       # GHSA-rr9w-vmjp-9cg9 (pillow <= 13.0.0, ImageMath): no fixed release yet.
-      # Pillow only comes in through matplotlib (dev only) and ImageMath is not used.
+      # Pillow comes in through matplotlib (dev only) and Streamlit; neither uses ImageMath.
       # Remove the ignore once a patched pillow is published.
       - name: Audit dependencies
         run: pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9

@@ -20,8 +20,8 @@ COPY --chown=app:app config.py ./
 COPY --chown=app:app api/ api/
 
 # Shown by /health; CD passes the commit SHA
-ARG APP_VERSION=dev
-ENV APP_VERSION=$APP_VERSION
+ARG APP_COMMIT=dev
+ENV APP_COMMIT=$APP_COMMIT
 
 EXPOSE 8000
 
