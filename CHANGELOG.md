@@ -4,7 +4,7 @@ Notable changes of each version. The format follows [Keep a Changelog](https://k
 
 Data has its own releases, named after their cut-off (`data-202608`).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-27
 
 The platform gets a public API and web app. The local pipeline works as before.
 
@@ -49,5 +49,5 @@ First release: an end-to-end pipeline that turns the CNMV's public fund filings 
 - Weekly orchestration with Airflow, and Docker Compose to run the pipeline without it.
 - CI/CD with linting, security scans, tests and image publishing.
 
-[2.0.0]: https://github.com/a-egealopez/cnmv-investment-funds-platform/compare/v1.0.0...master
+[2.0.0]: https://github.com/a-egealopez/cnmv-investment-funds-platform/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/a-egealopez/cnmv-investment-funds-platform/releases/tag/v1.0.0
