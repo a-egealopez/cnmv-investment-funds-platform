@@ -13,6 +13,8 @@ import streamlit as st
 API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 TIMEOUT_SECONDS = 10
+# An API that is awake answers /health at once, so a slow answer means it is asleep.
+HEALTH_TIMEOUT_SECONDS = 3
 WAKE_UP_SECONDS = 120
 RETRY_SECONDS = 3
 # The hosting puts the API to sleep after 15 minutes without requests. Asking
@@ -29,9 +31,13 @@ class ApiError(Exception):
     """The API did not answer, or answered with an error."""
 
 
-def _get(path: str, params: dict[str, str | int] | None = None) -> requests.Response:
+def _get(
+    path: str,
+    params: dict[str, str | int] | None = None,
+    timeout: int = TIMEOUT_SECONDS,
+) -> requests.Response:
     try:
-        return requests.get(f"{API_URL}{path}", params=params, timeout=TIMEOUT_SECONDS)
+        return requests.get(f"{API_URL}{path}", params=params, timeout=timeout)
     except requests.RequestException as error:
         raise ApiError(f"No answer from the API: {path}") from error
 
@@ -47,7 +53,7 @@ def _json(response: requests.Response) -> dict[str, Any]:
 @st.cache_data(ttl=VERSION_TTL_SECONDS, show_spinner=False)
 def get_version() -> str:
     """Deployed API version. Fails if the API is asleep; errors are not cached."""
-    return _json(_get("/health"))["version"]
+    return _json(_get("/health", timeout=HEALTH_TIMEOUT_SECONDS))["version"]
 
 
 def wait_until_awake() -> str:
