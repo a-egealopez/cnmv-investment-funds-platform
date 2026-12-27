@@ -1,4 +1,6 @@
-# CNMV Investment Funds Platform
+# IberForge
+
+**CNMV Investment Funds Platform**
 
 [![ci](https://github.com/a-egealopez/cnmv-investment-funds-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/a-egealopez/cnmv-investment-funds-platform/actions/workflows/ci.yml)
 [![cd](https://github.com/a-egealopez/cnmv-investment-funds-platform/actions/workflows/cd.yml/badge.svg)](https://github.com/a-egealopez/cnmv-investment-funds-platform/actions/workflows/cd.yml)
@@ -13,23 +15,37 @@
 ![Airflow](https://img.shields.io/badge/Airflow-3.4-017CEE?logo=apacheairflow&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-**Turning the Spanish securities regulator's public fund filings into a reliable view of the Spanish fund market: performance, risk, flows, fees and portfolios, traceable down to the original file.**
+**Search and compare every Spanish investment fund, using the regulator's own data.**
 
-Every month the CNMV publishes raw files covering every investment fund registered in Spain: daily net asset values, assets under management, number of investors, portfolio holdings, fees and income statements. On their own they are hard to use: thousands of funds, several share classes per fund, different reporting frequencies and data errors. This platform cleans, reconciles and models them into a dataset an analyst can trust.
+Pick a fund and see how it has performed, how it ranks against similar funds, and which official file each figure comes from.
 
-**By the numbers:** €493bn in assets under management · 2,543 fund compartments and 4,739 share classes · 123 management groups · 7.2M daily NAV records · 1.2M portfolio positions · 80 monthly periods (Jan 2020 – Aug 2026) · 271 automated data tests
+### [Open the app](https://iberforge.streamlit.app) · [See an example fund](https://iberforge.streamlit.app/fund?fund=4841-0) · [API docs](https://iberforge-api.onrender.com/docs)
+
+*Free hosting: the first visit can take up to a minute to wake up.*
+
+![Tour of the app: watchlist, fund search, performance, comparison with peers and official sources](docs/images/demo.gif)
+
+Behind it is a complete data platform. Every month the CNMV, Spain's securities regulator, publishes raw files on every registered fund: thousands of funds with several share classes each, different reporting frequencies and data errors. The platform downloads them, cleans them with PySpark, models them with dbt into a dataset an analyst can trust, and serves it through an API.
+
+**By the numbers:** €493bn in assets under management · 2,543 fund compartments and 4,739 share classes · 123 management groups · 7.2M daily NAV records · 1.2M portfolio positions · 80 monthly periods (Jan 2020 – Aug 2026) · 297 automated data tests
 
 > Analytical signals built on public data, not investment advice. Metrics are this project's own calculations, not official CNMV figures.
 
 ## What it answers
 
+**In the app**
+
 - **Performance vs peers.** How does a fund rank on past risk-adjusted returns (Sortino vs €STR, drawdown, volatility) within its CNMV category?
+- **Watchlist.** Which 20 funds rank best in their category after strict data-quality screening?
+- **Traceability.** Which official files are behind a fund's figures?
+
+**In the dataset**, ready to query but not in the app yet
+
 - **Growth vs flows.** Is a fund growing from returns or from net new money?
 - **Market structure.** Which fund groups lead by assets, and which are gaining or losing market share?
 - **Fees.** How much of its cost is management and custody fees, and how concentrated is fee revenue across fund groups?
 - **Concentration.** How concentrated is its portfolio, and in which asset types? (semiannual)
 - **Anomalies.** Which funds show unusual price, flow or fee behaviour, or figures that don't reconcile?
-- **Watchlist.** Which 20 funds rank best in their category after strict data-quality screening?
 
 ## Key findings (August 2026)
 
@@ -41,6 +57,8 @@ Every month the CNMV publishes raw files covering every investment fund register
 - **Large funds charge less**: funds above €1bn, 109 out of 1,667, hold 57 % of the money and charge a median 0.62 % a year in management fees. Funds below €50m, half of all funds, charge 1.06 %. So the average euro pays 0.78 %, less than the typical fund's 0.90 %.
 
 Internal analytical figures built from official CNMV data, not official CNMV statistics. Every figure comes from a query in [key_findings.sql](docs/analytics/key_findings.sql).
+
+**Known limitations.** Returns leave out the dividends of the few classes that pay them, and some compartments of umbrella funds are ranked in the wrong category. Both are measured and explained in [financial_metrics.md](docs/analytics/financial_metrics.md#known-limitations).
 
 ## Architecture
 
@@ -60,16 +78,20 @@ flowchart LR
         ING --> BRONZE --> SPARK --> SILVER --> DBT --> GOLD --> EXP
     end
 
-    OUT["<b>Analytics</b><br/>REST API (FastAPI)<br/>Streamlit"]
+    subgraph PUBLIC["Public demo"]
+        API["<b>REST API</b><br/>FastAPI on Render"]
+        WEB["<b>Web app</b><br/>Streamlit<br/>Community Cloud"]
+        API -->|HTTP| WEB
+    end
 
     SRC --> ING
-    EXP --> OUT
+    EXP -->|data release<br/>+ SHA-256| API
 
     AF["<b>Apache Airflow</b><br/>weekly DAG<br/>DockerOperator"]
     AF -. orchestrates .-> PLATFORM
 ```
 
-Each stage runs in its own Docker container and Airflow runs the whole chain every week. More detail in [architecture.md](docs/technical/architecture.md).
+Each stage runs in its own Docker container and Airflow runs the whole chain every week. The web app never touches the data: it asks the API for everything. The public demo serves a fixed copy of Gold, published as a release and verified when the API image is built, so new data goes online only on purpose. More detail in [architecture.md](docs/technical/architecture.md) and [deployment.md](docs/technical/deployment.md).
 
 ## Modern data stack
 
@@ -81,9 +103,10 @@ Each stage runs in its own Docker container and Airflow runs the whole chain eve
 | **dbt Core** | Transformations | SQL models with tests, documentation and lineage built in |
 | **DuckDB** | Analytical database | Fast analytical SQL inside the process, with no server to run |
 | **FastAPI** | REST API | Validates every request and response, and generates the interactive documentation from the code |
+| **Streamlit** | Web app | Search, charts and tables in Python, without a separate frontend to maintain |
 | **Apache Airflow** | Orchestration | Scheduling and retries, with each stage in its own container so Airflow stays clean |
 | **Docker Compose** | Packaging | Every stage runs the same way on a laptop, in CI and under Airflow |
-| **GitHub Actions** | CI/CD | Every push is linted, scanned and tested, and images are published to GHCR |
+| **GitHub Actions** | CI/CD | Every push is linted, scanned and tested, and every merge is published to GHCR and deployed |
 
 ## Data layers
 
@@ -178,7 +201,7 @@ flowchart TB
 
 ### Testing
 
-- **Checked against official figures.** 271 dbt tests cover keys, value ranges, accounting identities and reconciliation with CNMV figures, and integration tests match the official quarterly returns within a median 0.003 pp.
+- **Checked against official figures.** 297 dbt tests cover keys, value ranges, accounting identities and reconciliation with CNMV figures, and integration tests match the official quarterly returns within a median 0.003 pp.
 - **Rules as code.** A dbt test enforces the layer conventions on the model graph, and every threshold in `dbt_project.yml` documents its origin.
 
 ## Design trade-offs
@@ -195,7 +218,7 @@ Each choice fits today's volume and is designed so that scaling it is a containe
 
 ## Security and CI/CD
 
-Every push and pull request runs the full CI pipeline in GitHub Actions. When it passes on `master`, a separate CD workflow publishes the images.
+Every push and pull request runs the full CI pipeline in GitHub Actions. When it passes on `master`, a separate CD workflow publishes the images and deploys the API.
 
 | Check | Tool | What it does |
 |---|---|---|
@@ -216,7 +239,7 @@ Workflows run with a read-only token by default, and only the publish job can wr
 
 ## Results
 
-**Orchestration.** The weekly DAG in Airflow: six containerized tasks from ingestion to the BI export, run in order, with retries and never two runs at once.
+**Orchestration.** The weekly DAG in Airflow: six containerized tasks from ingestion to the Gold export, run in order, with retries and never two runs at once.
 
 ![Airflow DAG](docs/images/airflow_dag.png)
 
@@ -235,6 +258,7 @@ Workflows run with a read-only token by default, and only the publish job can wr
 | Technical | [architecture.md](docs/technical/architecture.md) | Stack, data layers, pipeline and design decisions |
 | | [parsing_decisions.md](docs/technical/parsing_decisions.md) | How each CNMV XML file is turned into a Silver table, and why |
 | | [api.md](docs/technical/api.md) | How the read-only API and its query layer over Gold work, and why |
+| | [web_app.md](docs/technical/web_app.md) | How the web app is built, and why |
 | | [deployment.md](docs/technical/deployment.md) | How the API and the web app are deployed, and how to publish new data |
 | dbt | [dbt docs](https://a-egealopez.github.io/cnmv-investment-funds-platform/) | Every model and column, tests and the interactive lineage graph (descriptions in Spanish) |
 | Notebooks | [exploration/](notebooks/exploration/) | Profiling of the raw sources that set the cleaning rules and thresholds |
@@ -390,7 +414,7 @@ The fixture covers less than three years, so the panorama is empty by design and
 
 ## Roadmap
 
-Work is planned on a public [Kanban board](https://github.com/users/a-egealopez/projects/1), with at most two items in progress at a time. Each item is a user story with acceptance criteria, and reaches `master` through a pull request that must pass CI. [Milestones](https://github.com/a-egealopez/cnmv-investment-funds-platform/milestones) map to releases.
+Work is planned on a public [Kanban board](https://github.com/users/a-egealopez/projects/1), with at most two items in progress at a time. Each item is a user story with acceptance criteria, and reaches `master` through a pull request that must pass CI. [Milestones](https://github.com/a-egealopez/cnmv-investment-funds-platform/milestones) map to releases, and the [changelog](CHANGELOG.md) lists what changed in each one.
 
 **v1.0.0: data platform**
 - [x] End-to-end pipeline from the CNMV files to Gold
@@ -399,8 +423,8 @@ Work is planned on a public [Kanban board](https://github.com/users/a-egealopez/
 
 **v2.0.0: fund analytics API and web app**
 - [x] Read-only REST API over Gold
-- [ ] Streamlit web app: fund search, comparison with peers and source drill-down
-- [ ] Public deployment of both
+- [x] Streamlit web app: fund search, comparison with peers and source drill-down
+- [x] Public deployment of both
 
 **v3.0.0: natural-language analytics assistant**
 - [ ] Questions in plain language, answered with SQL over Gold (text-to-SQL)
