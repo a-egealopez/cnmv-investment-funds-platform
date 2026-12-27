@@ -17,8 +17,9 @@ deployed on its own. Timeouts, caching and errors are handled once.
 requests, and it needs about a minute to wake up.
 
 **Decision.** Every page first asks `/health` for the version and keeps the
-answer for 10 minutes. If the API does not answer, the page shows "Waking up
-the API…" and retries every 3 seconds for up to 2 minutes.
+answer for 10 minutes. If the API does not answer in 3 seconds, the page shows
+"Waking up the API…" and retries every 3 seconds for up to 2 minutes. The other
+requests wait up to 10 seconds.
 
 **Why.** Ten minutes is less than the 15 the API stays awake, so the wait
 happens in one place, with a message, and not halfway down a page.

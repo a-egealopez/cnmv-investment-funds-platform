@@ -143,6 +143,19 @@ def test_wait_until_awake_retries_until_the_api_answers(monkeypatch):
     assert answers == []
 
 
+def test_a_sleeping_api_is_noticed_sooner_than_a_slow_request(monkeypatch):
+    timeouts = []
+
+    def get(url, params=None, timeout=None):
+        timeouts.append(timeout)
+        return _response(200, b'{"version": "2.0.0"}')
+
+    monkeypatch.setattr(client.requests, "get", get)
+    client.get_version()
+    client.get_meta()
+    assert timeouts == [3, 10]
+
+
 def test_fund_name_opens_the_fund_of_its_row(monkeypatch):
     opened = []
     fake_st = SimpleNamespace(
