@@ -1,0 +1,42 @@
+# Examples shown to the model. None of them may appear in the evaluation set.
+- question: ¿Qué cinco fondos de renta variable internacional han rendido más en los últimos tres años?
+  sql: |
+    SELECT c.display_name, p.cagr_3y
+    FROM mart_fund_panorama AS p
+    JOIN dim_compartment AS c USING (compartment_id)
+    WHERE c.vocation = 'Renta Variable Internacional'
+    ORDER BY p.cagr_3y DESC
+    LIMIT 5
+
+- question: Which euro fixed income funds above 100 million euros have the lowest yearly management fee?
+  sql: |
+    SELECT c.display_name, p.aum, f.management_fee_yield_annualized_rate
+    FROM mart_fund_panorama AS p
+    JOIN dim_compartment AS c USING (compartment_id)
+    JOIN fact_fund_period_financials AS f
+      ON f.compartment_id = p.compartment_id AND f.date_key = p.fees_date_key
+    WHERE c.vocation = 'Renta Fija Euro' AND p.aum > 100000000
+    ORDER BY f.management_fee_yield_annualized_rate
+    LIMIT 10
+
+- question: ¿Cuál ha sido el flujo neto de los fondos garantizados cada mes de este año?
+  sql: |
+    SELECT d.month_key, SUM(m.net_flows + m.entry_exit_flows) AS net_flow
+    FROM fact_compartment_monthly AS m
+    JOIN dim_compartment AS c USING (compartment_id)
+    JOIN dim_date AS d USING (date_key)
+    WHERE c.vocation_family = 'Garantizados'
+      AND d.year = (SELECT MAX(date_key) // 10000 FROM fact_compartment_monthly)
+    GROUP BY d.month_key
+    ORDER BY d.month_key
+
+- question: What are the ten largest positions of Bestinver Bolsa?
+  sql: |
+    SELECT c.display_name, h.asset_description, h.weight
+    FROM fact_holdings AS h
+    JOIN mart_fund_panorama AS p
+      ON p.compartment_id = h.compartment_id AND p.holdings_date_key = h.date_key
+    JOIN dim_compartment AS c ON c.compartment_id = h.compartment_id
+    WHERE strip_accents(c.display_name) ILIKE '%bestinver bolsa%'
+      AND h.position_rank <= 10
+    ORDER BY c.display_name, h.position_rank

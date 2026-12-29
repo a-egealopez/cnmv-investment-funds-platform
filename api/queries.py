@@ -29,13 +29,22 @@ class FundSearchResult(TypedDict):
     is_in_panorama: bool
 
 
+def _lock(con: duckdb.DuckDBPyConnection, paths: list[str]) -> None:
+    """Leave only the Gold files within reach. It cannot be undone on this connection."""
+    con.execute("SET allowed_paths = $paths", {"paths": paths})
+    con.execute("SET enable_external_access = false")
+    con.execute("SET lock_configuration = true")
+
+
 def connect(gold_dir: Path) -> duckdb.DuckDBPyConnection:
     """In-memory connection with one view per Gold Parquet file."""
     con = duckdb.connect(
         config={"memory_limit": DUCKDB_MEMORY_LIMIT, "threads": DUCKDB_THREADS}
     )
-    for path in sorted(gold_dir.glob("*.parquet")):
-        con.read_parquet(str(path)).create_view(path.stem)
+    paths = [str(path) for path in sorted(gold_dir.resolve().glob("*.parquet"))]
+    for path in paths:
+        con.read_parquet(path).create_view(Path(path).stem)
+    _lock(con, paths)
     return con
 
 
