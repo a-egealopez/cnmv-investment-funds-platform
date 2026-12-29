@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime
 
+import duckdb
 import pytest
 
 from api import queries
@@ -460,3 +461,16 @@ def test_list_source_files_keeps_only_months_of_the_fund(con):
 
 def test_list_source_files_unknown_returns_none(con):
     assert queries.list_source_files(con, "9999-9") is None
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM read_csv('/etc/passwd')",
+        "COPY (SELECT 1) TO 'leak.csv'",
+        "SET threads = 1",
+    ],
+)
+def test_connection_is_locked(con, sql):
+    with pytest.raises((duckdb.PermissionException, duckdb.InvalidInputException)):
+        con.execute(sql)

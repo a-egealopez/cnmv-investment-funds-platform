@@ -138,6 +138,21 @@ missing or incomplete.
 directory, so without the startup check the API would run with no data and
 `/health` would still answer `ok`.
 
+## The connection only reaches the Gold files
+
+**Problem.** DuckDB can also read any file, write to disk, download extensions
+and change its own limits from SQL. That is harmless while every query is
+written here, but the assistant will run SQL written by a model.
+
+**Decision.** `connect` creates the views and then locks the connection: only
+the exported Parquet files can be read, external access is off and the
+configuration cannot change.
+
+**Why.** The SQL will also be checked before it runs, but the database must not
+depend on that check. The allowed list names each file instead of the folder,
+because allowing the folder also allows writing new files in it. All API queries
+use the same locked connection.
+
 ## The API fits in 512 MB
 
 **Problem.** The API will run on a hosting plan with 512 MB of memory. By
