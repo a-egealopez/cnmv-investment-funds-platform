@@ -1,7 +1,7 @@
 /* Only what the theme in .streamlit/config.toml cannot do: the top bar, the
-   coloured edge of the boxes and the header of the static tables. These names
-   are internal to Streamlit: if a new version changes them, the page loses the
-   colour and nothing else. */
+   coloured edge of the boxes, the header of the static tables and the height of
+   the tabs. These names are internal to Streamlit: if a new version changes
+   them, the page loses these details and nothing else. */
 header[data-testid="stHeader"] {
   background: #cfcbee;
 }
@@ -19,4 +19,10 @@ header[data-testid="stHeader"] {
 [data-testid="stTable"] thead :is(th, td) {
   background: #1e1b4b;
   color: #ffffff !important;
+}
+
+/* A tab is empty while it loads. Without a minimum height the page gets shorter
+   and the browser jumps to the top. */
+[data-testid="stTabs"] {
+  min-height: 100vh;
 }
