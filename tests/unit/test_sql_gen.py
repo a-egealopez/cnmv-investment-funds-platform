@@ -17,11 +17,14 @@ def fake_client(text, stop_reason):
     if text:
         content.append(SimpleNamespace(type="text", text=text))
     response = SimpleNamespace(content=content, stop_reason=stop_reason)
-    return Mock(**{"messages.create.return_value": response})
+    client = Mock()
+    client.messages.create.return_value = response
+    return client
 
 
 def test_reads_the_answer():
     answer, _ = generate_sql(fake_client(ANSWER, "end_turn"), "schema", [])
+    assert answer is not None
     assert answer.sql == "SELECT 1"
     assert answer.assumptions == ["Best means highest Sortino"]
 
