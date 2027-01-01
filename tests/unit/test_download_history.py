@@ -1,3 +1,4 @@
+import datetime as dt
 import zipfile
 from pathlib import Path
 
@@ -49,6 +50,28 @@ def test_parse_year_page_rejects_incomplete_closed_year():
     html = "<table id='ctl00_ContentPrincipal_grdDescargas'><tbody><tr><td>Enero</td><td><a href='https://www.cnmv.es/webservices/verdocumento/ver?e=x'/></td></tr></tbody></table>"
     with pytest.raises(ValueError, match="expected 12"):
         parse_year_page(html, 2024)
+
+
+def _year_page(months: list[str]) -> str:
+    rows = "".join(
+        f"<tr><td>{month}</td><td><a href='verdocumento/ver?e={month}'/></td></tr>"
+        for month in months
+    )
+    return (
+        f"<table id='ctl00_ContentPrincipal_grdDescargas'><tbody>{rows}</tbody></table>"
+    )
+
+
+def test_parse_year_page_accepts_last_year_still_incomplete():
+    """In January the CNMV has not published the last months of the year yet."""
+    last_year = dt.date.today().year - 1
+    pares = parse_year_page(_year_page(["Febrero", "Enero"]), last_year)
+    assert [p for p, _ in pares] == [f"{last_year}01", f"{last_year}02"]
+
+
+def test_parse_year_page_rejects_a_gap_between_months():
+    with pytest.raises(ValueError, match="gap between months"):
+        parse_year_page(_year_page(["Enero", "Marzo"]), dt.date.today().year)
 
 
 def _zip_with(tmp_path: Path, periodo: str, names: list[str]) -> Path:
@@ -250,8 +273,6 @@ def _patch_year_pages(monkeypatch, missing_year):
 
 
 def test_since_tolerates_a_current_year_without_downloads(monkeypatch):
-    import datetime as dt
-
     this_year = dt.date.today().year
     mod = _patch_year_pages(monkeypatch, missing_year=this_year)
 
@@ -264,8 +285,6 @@ def test_since_tolerates_a_current_year_without_downloads(monkeypatch):
 
 
 def test_since_still_fails_when_a_closed_year_has_no_grid(monkeypatch):
-    import datetime as dt
-
     this_year = dt.date.today().year
     mod = _patch_year_pages(monkeypatch, missing_year=this_year - 1)
 
