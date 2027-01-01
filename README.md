@@ -91,6 +91,8 @@ flowchart LR
     AF -. orchestrates .-> PLATFORM
 ```
 
+**[See the full animated diagram](docs/images/architecture.svg)**, with the quality checks, traceability and CI/CD.
+
 Each stage runs in its own Docker container and Airflow runs the whole chain every week. The web app never touches the data: it asks the API for everything. The public demo serves a fixed copy of Gold, published as a release and verified when the API image is built, so new data goes online only on purpose. More detail in [architecture.md](docs/technical/architecture.md) and [deployment.md](docs/technical/deployment.md).
 
 ## Modern data stack
