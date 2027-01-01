@@ -80,8 +80,12 @@ def parse_year_page(html: str, year: int) -> list[tuple[str, str]]:
     if not pares:
         raise YearNotPublished("no download rows found")
 
-    # Closed years must have all 12 months published.
-    if year < dt.date.today().year and len(pares) != 12:
+    # Months are published in order, so a gap means the page was not read correctly.
+    if sorted(periodos) != [f"{year}{m:02d}" for m in range(1, len(pares) + 1)]:
+        raise ValueError(f"year {year} has a gap between months: {sorted(periodos)}")
+
+    # The CNMV publishes months late, so last year can still be incomplete.
+    if year < dt.date.today().year - 1 and len(pares) != 12:
         raise ValueError(f"year {year} has {len(pares)} months, expected 12")
 
     return sorted(pares)
