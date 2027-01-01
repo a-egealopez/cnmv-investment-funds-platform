@@ -260,6 +260,7 @@ Workflows run with a read-only token by default, and only the publish job can wr
 | Technical | [architecture.md](docs/technical/architecture.md) | Stack, data layers, pipeline and design decisions |
 | | [parsing_decisions.md](docs/technical/parsing_decisions.md) | How each CNMV XML file is turned into a Silver table, and why |
 | | [api.md](docs/technical/api.md) | How the read-only API and its query layer over Gold work, and why |
+| | [assistant.md](docs/technical/assistant.md) | How the assistant turns a question into safe SQL, and why |
 | | [web_app.md](docs/technical/web_app.md) | How the web app is built, and why |
 | | [deployment.md](docs/technical/deployment.md) | How the API and the web app are deployed, and how to publish new data |
 | dbt | [dbt docs](https://a-egealopez.github.io/cnmv-investment-funds-platform/) | Every model and column, tests and the interactive lineage graph (descriptions in Spanish) |
